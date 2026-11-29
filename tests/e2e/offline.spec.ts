@@ -727,7 +727,8 @@ test("offline, another day with the TA's demos has its own saved marking sheet a
   await ta.goto(`/today?day=${day}`);
   await expect(ta.getByRole("heading", { name: "You're offline" })).toHaveCount(0);
   await expect(ta.getByText("Sam Student").first()).toBeVisible();
-  const toSheet = ta.getByRole("link", { name: "Marking sheet" }).first();
+  // This assignment's own section: by now other tests may give this TA demos on the same day.
+  const toSheet = ta.getByRole("region", { name: "D199 Day view demo" }).getByRole("link", { name: "Marking sheet" });
   await expect(toSheet).not.toHaveAttribute("data-offline", "unavailable");
   await toSheet.click();
   await expect(ta).toHaveURL(new RegExp(`${sheetPath}\\?.*day=${day}`));
