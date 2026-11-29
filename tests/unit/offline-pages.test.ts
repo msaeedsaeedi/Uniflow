@@ -150,3 +150,44 @@ describe("offlinePages for instructors (#181)", () => {
     expect(all).not.toContain("/courses/t/manage/review");
   });
 });
+
+describe("offlinePages: day views for hosted demos (#199)", () => {
+  // now is 2026-12-01 09:00 UTC; courses are in UTC here.
+  const hosted = (studentId: string, startsAt: Date, assignmentId = "a") => ({ courseId: "c", assignmentId, studentId, startsAt });
+  const sheet = (a: string, day: string) => `/courses/c/manage/assignments/${a}/mark?day=${day}`;
+
+  it("saves each hosted day's marking sheet and Demo day, today through 7 days ahead", () => {
+    const pages = offlinePages(
+      input({
+        courses: [course({ id: "c", role: "TA" })],
+        hostedBookings: [hosted("s1", inDays(0.1)), hosted("s2", inDays(2)), hosted("s3", inDays(2.05), "b"), hosted("s4", new Date("2026-12-08T20:00:00Z"))],
+      }),
+    );
+    const all = pages.map((p) => p.url);
+    expect(all).toEqual(
+      expect.arrayContaining([sheet("a", "2026-12-01"), sheet("a", "2026-12-03"), sheet("b", "2026-12-03"), sheet("a", "2026-12-08"), "/today?day=2026-12-03", "/today?day=2026-12-08"]),
+    );
+    // Today's Demo day is the plain /today.
+    expect(all).toContain("/today");
+    expect(all).not.toContain("/today?day=2026-12-01");
+    // Kept with data saver on: they're the days the TA works offline.
+    expect(pages.filter((p) => p.url.includes("?day=")).every((p) => p.key)).toBe(true);
+  });
+
+  it("saves no day views for days without hosted demos, past days or beyond 7 days", () => {
+    const all = urls(
+      input({
+        courses: [course({ id: "c", role: "TA" })],
+        hostedBookings: [hosted("old", inDays(-2)), hosted("far", inDays(9))],
+      }),
+    );
+    expect(all.filter((u) => u.includes("?day="))).toEqual([]);
+  });
+
+  it("counts days in the course's timezone", () => {
+    // 2026-12-02 22:00 UTC is already 3 December in Karachi (UTC+5).
+    const all = urls(input({ courses: [course({ id: "c", role: "TA", timezone: "Asia/Karachi" })], hostedBookings: [hosted("s", new Date("2026-12-02T22:00:00Z"))] }));
+    expect(all).toContain(sheet("a", "2026-12-03"));
+    expect(all).toContain("/today?day=2026-12-03");
+  });
+});

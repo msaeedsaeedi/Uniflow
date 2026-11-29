@@ -39,8 +39,13 @@ describe("offline pages per account (#162)", () => {
     const mine = await urls(ta);
     expect(mine).toEqual(expect.arrayContaining(["/today", `/courses/${course.id}/manage/today`, evaluate, `/courses/${course.id}/manage/assignments/${assignment.id}/mark`]));
     expect(mine).not.toContain(`/courses/${course.id}/manage/review`);
+    // The demo's day (UTC course, 2 days out) has its own sheet and Demo day (#199).
+    const demoDay = (await db.slot.findFirstOrThrow({ where: { assignmentId: assignment.id }, orderBy: { startsAt: "asc" } })).startsAt.toISOString().slice(0, 10);
+    expect(mine).toEqual(expect.arrayContaining([`/courses/${course.id}/manage/assignments/${assignment.id}/mark?day=${demoDay}`, `/today?day=${demoDay}`]));
     const theirs = await urls(other);
     expect(theirs).toContain(`/courses/${course.id}/manage/today`);
+    // Another TA hosts nothing here: no day views.
+    expect(theirs.some((p) => p.includes("?day="))).toBe(false);
     expect(theirs.some((p) => p.includes("/evaluate/"))).toBe(false);
   });
 

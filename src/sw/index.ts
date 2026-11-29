@@ -143,7 +143,13 @@ async function forgetPages(): Promise<void> {
   await caches.delete(PAGE_CACHE);
 }
 
-const listed = (l: OfflineList | null, pathname: string) => Boolean(l && l.pages.some((p) => p.url === pathname));
+/**
+ * A saved page's key: its path, plus `?day=` for a day view (`savedPageKey`, #199). The list's
+ * `url`s are keys, and pages are stored under them.
+ */
+const keyOf = (u: URL) => u.pathname + u.search;
+
+const listed = (l: OfflineList | null, key: string) => Boolean(l && l.pages.some((p) => p.url === key));
 
 // ─── Saved pages ─────────────────────────────────────────────────────────────
 
@@ -167,9 +173,9 @@ async function keepAsset(cache: Cache, path: string): Promise<void> {
  * session ended is never kept). The copy records when it was saved, its version, and the
  * build files it needs, which are cached too and pinned while it's saved.
  */
-async function storePage(pathname: string, res: Response, version: string): Promise<boolean> {
+async function storePage(key: string, res: Response, version: string): Promise<boolean> {
   const l = await readList();
-  if (!listed(l, pathname)) return false;
+  if (!listed(l, key)) return false;
   if (res.status !== 200 || res.redirected || res.headers.get("X-Uniflow-Offline") !== "store") return false;
   const html = await res.text();
   const assets = [...new Set(html.match(ASSET_RE) || [])];
@@ -180,7 +186,7 @@ async function storePage(pathname: string, res: Response, version: string): Prom
   headers.set("X-Uniflow-Version", version || "");
   headers.set("X-Uniflow-Assets", assets.join(" "));
   const cache = await caches.open(PAGE_CACHE);
-  await cache.put(pathname, new Response(html, { status: 200, statusText: "OK", headers }));
+  await cache.put(key, new Response(html, { status: 200, statusText: "OK", headers }));
   return true;
 }
 
@@ -190,21 +196,21 @@ function expired(res: Response): boolean {
 }
 
 /** The saved copy of a page, unless it has expired (then it's deleted). */
-async function savedPage(pathname: string): Promise<Response | undefined> {
+async function savedPage(key: string): Promise<Response | undefined> {
   const cache = await caches.open(PAGE_CACHE);
-  const res = await cache.match(pathname);
+  const res = await cache.match(key);
   if (!res) return undefined;
   if (expired(res)) {
-    await cache.delete(pathname);
+    await cache.delete(key);
     return undefined;
   }
   return res;
 }
 
-/** Saved page paths (for links that know what's on the device). */
+/** Saved pages' keys (for links that know what's on the device). */
 async function savedPaths(): Promise<string[]> {
   const cache = await caches.open(PAGE_CACHE);
-  return (await cache.keys()).map((r) => new URL(r.url).pathname).filter((p) => p !== LIST_KEY);
+  return (await cache.keys()).map((r) => keyOf(new URL(r.url))).filter((p) => p !== LIST_KEY);
 }
 
 /** Drop the oldest build files beyond STATIC_MAX, never the pinned ones or those a saved page needs. */
@@ -269,7 +275,7 @@ function syncPages({ force = false }: { force?: boolean } = {}): Promise<void> {
     const todo: ListedPage[] = [];
     let hadPages = 0;
     for (const req of await cache.keys()) {
-      const path = new URL(req.url).pathname;
+      const path = keyOf(new URL(req.url));
       if (path === LIST_KEY) continue;
       hadPages++;
       const res = await cache.match(req);

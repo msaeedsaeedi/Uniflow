@@ -1,7 +1,7 @@
 import { currentClock } from "@/lib/time";
 import { RELEASE_HOLD_HOURS } from "@/domain/evaluation";
 import Link from "@/components/app-link";
-import { courseFallbacks } from "@/lib/offline-urls";
+import { courseFallbacks, dayPageKey } from "@/lib/offline-urls";
 import { AlertTriangle } from "lucide-react";
 import { clearMarksAction, reviewAction, unlockAction, withdrawAction } from "@/app/actions/evaluations";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { fmt, fmtRange, fmtTimeRange, tzLabel } from "@/lib/time";
+import { fmt, fmtData, fmtRange, fmtTimeRange, tzLabel } from "@/lib/time";
 import { requireUser } from "@/server/auth/session";
 import { offlineOwner } from "@/server/offline-owner";
 import { load } from "@/server/page-utils";
@@ -37,9 +37,11 @@ export default async function StudentRecordPage({ params, searchParams }: PagePr
   const tz = assignment.course.timezone;
   const back = typeof returnTo === "string" && returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : `/courses/${courseId}/manage/assignments/${assignmentId}?tab=students`;
   const editable = !ev || ev.status === "DRAFT" || ev.status === "RETURNED";
-  // Offline, the way back goes to a saved page: the marking sheet, else the course's Today page,
-  // else the review queue (agreed on #160 for #175 and #181; manage pages stay online-only).
-  const offlineBack = [`/courses/${courseId}/manage/assignments/${assignmentId}/mark`, ...courseFallbacks(courseId)];
+  // Offline, the way back goes to a saved page: the marking sheet of this demo's day (#199), else
+  // today's sheet, else the course's Today page, else the review queue (agreed on #160 for #175
+  // and #181; manage pages stay online-only).
+  const sheetPath = `/courses/${courseId}/manage/assignments/${assignmentId}/mark`;
+  const offlineBack = [...(booking ? [dayPageKey(sheetPath, fmtData(booking.slot.startsAt, tz, "yyyy-MM-dd"))] : []), sheetPath, ...courseFallbacks(courseId)];
   const canUnlock = ev?.status === "FINALIZED" && (rec.role === "INSTRUCTOR" || !rec.hasInstructor);
   const scoreBy = new Map(ev?.scores.map((s) => [s.criterionId, s]) ?? []);
   // Marks are entered right here, with the same editor as the marking sheet.

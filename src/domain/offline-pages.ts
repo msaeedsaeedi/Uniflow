@@ -6,8 +6,9 @@
  * - Student: dashboard, bookings, notifications, each active course, and each assignment
  *   with an upcoming or open demo.
  * - TA: dashboard, notifications, Demo day (`/today`), each course's Today page, the marking
- *   sheet of assignments they host demos for today or in the next 7 days, and the evaluate
- *   page of each student booked with them (demos within 14 days either side).
+ *   sheet of assignments they host demos for today or in the next 7 days, that sheet and Demo
+ *   day for each of those days (`?day=`, #199), and the evaluate page of each student booked
+ *   with them (demos within 14 days either side).
  * - Instructor: the review queue and the student page of each mark waiting for their review
  *   (read only; #181). Demo day and a course's Today page only if they host demos there:
  *   otherwise they'd open empty. Marking sheets and booked students as a TA, for demos they host.
@@ -38,6 +39,8 @@ export function offlineNeeds(account: { outsideCourses: boolean; staff: boolean 
   if (account.outsideCourses) return { pages: false, marks: false };
   return { pages: true, marks: account.staff };
 }
+
+import { dayPageKey } from "@/lib/offline-urls";
 
 export const OFFLINE_WINDOW_DAYS = 14;
 export const MARKING_WINDOW_DAYS = 7;
@@ -189,6 +192,19 @@ export function offlinePages(input: OfflineInput): OfflinePage[] {
     const courseId = input.hostedBookings.find((b) => b.assignmentId === assignmentId)!.courseId;
     const c = courses.get(courseId)!;
     add(`/courses/${courseId}/manage/assignments/${assignmentId}/mark`, version("mark", assignmentId, c.fingerprint, day(c)), 50 + distance(when) / DAY, true);
+  }
+
+  // Each day of the next 7 (by date, in the course's timezone) with demos the account hosts gets
+  // its own marking sheet and Demo day, keyed by day (#199): the plain sheet and Demo day show
+  // only today. Today's Demo day is the plain `/today` already.
+  for (const b of input.hostedBookings) {
+    const c = courses.get(b.courseId);
+    if (!c || c.role === "STUDENT") continue;
+    const date = localDate(b.startsAt, c.timezone);
+    if (date < day(c) || date > localDate(new Date(t + MARKING_WINDOW_DAYS * DAY), c.timezone)) continue;
+    const rank = distance(b.startsAt) / DAY;
+    add(dayPageKey(`/courses/${c.id}/manage/assignments/${b.assignmentId}/mark`, date), version("mark-day", b.assignmentId, date, c.fingerprint, day(c)), 55 + rank, true);
+    if (date !== day(c)) add(dayPageKey("/today", date), version("today-day", date, everything), 20 + rank, true);
   }
 
   const unique = new Map<string, Candidate>();
