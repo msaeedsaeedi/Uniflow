@@ -590,7 +590,13 @@ test("offline, a demo that hasn't started can be marked: the reason is accepted 
   await expect.poll(async () => { const saved = await savedPaths(); return [todayPath, studentPath!].filter((p) => !saved.includes(p)); }, { timeout: 120_000 }).toEqual([]);
   // The sheet is saved only for demos in the next 7 days; this demo may be further off (the
   // window starts about a week out). The way back goes to the sheet if it's saved, else to Today.
-  const backTo = (await savedPaths()).includes(sheetPath) ? sheetPath : todayPath;
+  // (Saved keys include the query: since #199 a day's sheet is `…/mark?day=…`.)
+  const keys = await again.evaluate(async () => {
+    const out: string[] = [];
+    for (const k of await caches.keys()) if (/-pages-/.test(k)) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname + new URL(r.url).search);
+    return out;
+  });
+  const backTo = keys.find((k) => k.startsWith(`${sheetPath}?day=`)) ?? (keys.includes(sheetPath) ? sheetPath : todayPath);
   await context.setOffline(true);
   await again.goto("/dashboard");
   const course = again.locator(`main a[href="${todayPath}"]`).first();
@@ -601,7 +607,7 @@ test("offline, a demo that hasn't started can be marked: the reason is accepted 
   const back = again.getByRole("link", { name: "Back" });
   await expect(back).toHaveAttribute("href", backTo);
   await back.click();
-  await expect(again).toHaveURL(new RegExp(`${backTo}$`));
+  await expect(again).toHaveURL((u) => u.pathname + u.search === backTo);
   await expect(again.getByRole("heading", { name: "You're offline" })).toHaveCount(0);
   // From there the course is one click away, not a dead end.
   const courseLink = again.locator(`a[href="${todayPath}"]`).first();
@@ -684,4 +690,51 @@ test("the first download of an account's pages shows its progress, and later syn
   await sam.waitForTimeout(4000);
   expect(await sam.evaluate(() => (window as unknown as { __prepare: string[] }).__prepare)).toEqual([]);
   await context.close();
+});
+
+test("offline, another day with the TA's demos has its own saved marking sheet and Demo day (#199)", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const ta = await login(browser, "ta@e2e.test");
+  const courseId = await createCourse(ta, "D199");
+  await importRoster(ta, "email,role\nsam@e2e.test,student");
+  // An hour no other spec gives this TA; the demo window starts about a week out.
+  const assignmentId = await createPublishedAssignment(ta, courseId, "Day view demo", { from: "17:00", to: "18:00" });
+  const sam = await login(browser, "sam@e2e.test");
+  await open(sam, `/courses/${courseId}/assignments/${assignmentId}`);
+  await sam.getByRole("button", { name: "Book" }).first().click();
+  await expect(sam.getByText("Your demo", { exact: true })).toBeVisible();
+
+  await open(ta, "/dashboard");
+  await controlled(ta);
+  const sheetPath = `/courses/${courseId}/manage/assignments/${assignmentId}/mark`;
+  const savedKeys = () =>
+    ta.evaluate(async () => {
+      const out: string[] = [];
+      for (const k of await caches.keys()) if (/-pages-/.test(k)) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname + new URL(r.url).search);
+      return out;
+    });
+  await ta.evaluate(() => navigator.serviceWorker.controller?.postMessage({ type: "sync-pages", force: true }));
+  // The demo's day, as the worker saved it.
+  let day = "";
+  await expect
+    .poll(async () => (day = (await savedKeys()).find((k) => k.startsWith(`${sheetPath}?day=`))?.split("day=")[1] ?? ""), { timeout: 120_000 })
+    .not.toBe("");
+  await expect.poll(savedKeys, { timeout: 60_000 }).toContain(`/today?day=${day}`);
+
+  // Offline: that day's Demo day opens with the demo, and its marking sheet opens from it.
+  const context = ta.context();
+  await context.setOffline(true);
+  await ta.goto(`/today?day=${day}`);
+  await expect(ta.getByRole("heading", { name: "You're offline" })).toHaveCount(0);
+  await expect(ta.getByText("Sam Student").first()).toBeVisible();
+  // This assignment's own section: by now other tests may give this TA demos on the same day.
+  const toSheet = ta.getByRole("region", { name: "D199 Day view demo" }).getByRole("link", { name: "Marking sheet" });
+  await expect(toSheet).not.toHaveAttribute("data-offline", "unavailable");
+  await toSheet.click();
+  await expect(ta).toHaveURL(new RegExp(`${sheetPath}\\?.*day=${day}`));
+  await expect(ta.getByRole("heading", { name: "Sam Student" })).toBeVisible();
+  // A day with nothing of this TA's stays unavailable, never another day's copy.
+  await ta.goto("/today?day=2031-01-07");
+  await expect(ta.getByRole("heading", { name: "You're offline" })).toBeVisible();
+  await context.setOffline(false);
 });
