@@ -4,7 +4,7 @@ import { adminCreateCourseFor, login, open } from "./helpers";
 test("an admin sees where each TA is, with a follow-up as a Gmail draft", async ({ browser }) => {
   const admin = await login(browser, "admin@e2e.test");
   await open(admin, "/admin/pipeline");
-  const row = admin.getByRole("row").filter({ hasText: "ta@e2e.test" });
+  const row = admin.getByRole("row").filter({ hasText: "Tina TA" });
   await expect(row).toBeVisible();
   await expect(admin.getByRole("row").filter({ hasText: "admin@e2e.test" })).toHaveCount(0);
 
