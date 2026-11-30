@@ -2,6 +2,9 @@
 \chapterstatus{draft}{2026-11-21}{\src{infra/aws}, \src{infra/aws/deploy.sh}}
 
 \section{Access}
+Production is the standalone account (\cref{sec:ops-standalone}). \code{slotty-prod} was retired on
+2026-11-25. Its access below is only needed to restore its final snapshot.
+
 Operators reach \code{slotty-prod} from the management account; nobody has a user in it.
 \begin{description}
   \item[Console] Sign in to the management account, then \emph{Switch role} to account
@@ -17,8 +20,9 @@ region         = us-east-1
 The values the commands need (subnets, security group, cluster) are in
 \code{infra/aws/app/tf.sh slotty output github_actions_variables}.
 
-\subsection{The standalone account (ADR-037)}
-Production moves to a standalone account in \code{ap-southeast-2} (issue \#135). It has no root
+\subsection{The standalone account (ADR-037)}\label{sec:ops-standalone}
+Production runs in a standalone account in \code{ap-southeast-2} since 2026-11-25 (issues \#135,
+\#137). It has no root
 user and no member role: sign in to the console with the account's AWS login, and get CLI
 credentials with \code{aws login --profile uniflow} (temporary, refreshed by the CLI). Commands
 for it use \code{--profile uniflow --region ap-southeast-2}.
@@ -30,6 +34,40 @@ aws freetier get-account-plan-state --profile uniflow --region us-east-1
 It reports the plan (\code{FREE} or \code{PAID}), the remaining credits and the Free plan's end
 (2027-05-24). Upgrade to the Paid plan in AWS Settings before either runs out: the upgrade keeps
 the remaining credits, and on the Free plan production stops when they're gone.
+
+\paragraph{The move, 2026-11-25.} With nobody using either system:
+\begin{enumerate}
+  \item Checked the old outbox (nothing pending, no bookings due), then scaled slotty-prod's
+    worker to 0.
+  \item Set the old database read-only
+    (\code{ALTER DATABASE slotty SET default\_transaction\_read\_only = on}).
+  \item Emptied the new database's \code{public} schema and streamed
+    \code{pg\_dump -Fc --no-owner --no-privileges} into
+    \code{pg\_restore --single-transaction --exit-on-error} through SSM tunnels: 133~s.
+  \item Compared every table (row count and a hash of every row): all 30 identical, 8,676 rows.
+  \item Started the new web and worker, which were held at 0 since the rehearsal so a copy could
+    never send anything.
+  \item Smoke-tested, then redirected the old hostname in Cloudflare.
+\end{enumerate}
+The PostgreSQL 17 client and the Session Manager plugin are unpacked from their packages into
+\code{\textasciitilde/.local/opt} (no sudo). Docker can't reach WSL-local tunnel ports. To roll
+back before the redirect: \code{ALTER DATABASE slotty SET default\_transaction\_read\_only = off}
+and scale the old worker to 1.
+
+\paragraph{Retiring slotty-prod, 2026-11-25.} Once the new account served production:
+\begin{enumerate}
+  \item Turned off the old database's deletion protection
+    (\code{aws rds modify-db-instance --no-deletion-protection}).
+  \item Deleted the images in its ECR repository, since Terraform can't delete a repository
+    that still holds images.
+  \item Ran \code{infra/aws/app/tf.sh slotty plan -destroy}, reviewed it (131 resources), and applied
+    it. RDS took the final snapshot \code{slotty-final} first: 8 minutes for the database.
+  \item Swept the account: no instances, volumes, addresses, NAT, ECS, ECR, CloudFront, API
+    Gateway, hosted zones, customer KMS keys, log groups or buckets remain.
+\end{enumerate}
+To restore it, restore \code{slotty-final} (PostgreSQL 17.9, encrypted) into a new instance in
+\code{slotty-prod}, or copy it out first. Closing the member account would delete the snapshot
+after AWS's 90-day window.
 
 \begin{risk}
   In this account, never: activate \emph{advanced features}, which can't be undone and makes us
@@ -212,7 +250,7 @@ shell holds \code{DATABASE\_URL}: treat it as full database access. Afterwards a
 without the variable and redeploy, so Exec is off.
 
 \subsection{Support mail is not arriving}
-\code{support@slotty.msaeedsaeedi.com} is forwarded by Cloudflare Email Routing (ADR-021). Two
+\code{support@uniflow.msaeedsaeedi.com} is forwarded by Cloudflare Email Routing (ADR-021). Two
 places to check. DNS: the domain's MX records must point to \code{route1/2/3.mx.cloudflare.net}
 (\src{infra/aws/app/dns.tf}; look them up with any DNS tool). Cloudflare: \ui{Email}
 \textrightarrow{} \ui{Email Routing} on \code{msaeedsaeedi.com} must have the rule for the
@@ -229,6 +267,47 @@ the task definition's secrets). Raw events appear within about 10 seconds of a v
 app keeps working. Rotating the secret
 (\code{terraform apply -replace=random_password.analytics}, then a deploy) makes every person
 count as new from then on. No alarm is spent on analytics: it is not part of the service.
+
+\subsection{Offline behaviour: baseline and device checks}\label{sec:ops-offline}
+\src{tests/e2e/offline.spec.ts} measures the service worker on every e2e run (Chromium, production
+build, local server) and prints the numbers as \code{OFFLINE\_BASELINE}. ``Lie-fi'' is a connection
+that never answers, ``slow'' a server that answers after 8\,s; both are simulated by holding the
+worker's request, because DevTools throttling doesn't reach a service worker. Before and after
+issue \#142 (ADR-038), on 2026-11-25:
+
+{\tablefont
+\begin{xltabular}{\linewidth}{@{}L r r@{}}
+  \toprule
+  \thead{Case (time until the page shows)} & \thead{Before (v4)} & \thead{After (v5)}\\
+  \midrule
+  \endhead
+  Dashboard, first visit / repeat & 319 / 209\,ms & 309 / 263\,ms\\
+  Offline, saved page / page not saved (\route{/offline}) & 164 / 94\,ms & 284 / 143\,ms\\
+  Lie-fi, saved page & 45.3\,s & 4.2\,s\\
+  Slow server, saved page & 8.3\,s & 4.2\,s (copy, then refreshed)\\
+  Server answers 503, saved page & error shown & saved copy, 147\,ms\\
+  Submit whose connection drops & error page & message, input kept\\
+  \bottomrule
+\end{xltabular}}
+
+Build files cached after one dashboard visit: 22 (the cap is 400). Real devices are checked by hand
+before a release that changes \src{src/sw}, \src{src/lib/draft-sync.ts}, \src{src/lib/draft-store.ts} or \src{src/components/pwa.tsx}; record the result
+in the release pull request:
+\begin{itemize}
+  \item Android Chrome, installed app: open the dashboard, a course and an assignment; airplane
+    mode; reopen each from the app (saved copy, ``Offline'' in the header), open the account page
+    (\route{/offline}); turn the network back on (the page refreshes by itself).
+  \item iPhone, Home Screen app (iOS 16.4+): the same, plus a reminder push with the app closed
+    and the device offline until just before the demo (the push arrives on reconnect unless the
+    demo has started).
+  \item Desktop Chrome or Edge: the same with DevTools offline; with the browser closed, no push
+    arrives until it runs again.
+  \item Shared device: sign out, sign in as another account through an invite link, then go
+    offline: none of the first account's pages open. On iOS also check that sign-out cleared them
+    (Safari's \code{Clear-Site-Data} support is partial).
+  \item Marking: type marks offline, close the tab, reopen the sheet online: the marks come back
+    and save as a draft.
+\end{itemize}
 
 \subsection{An alarm fired}
 \begin{xltabular}{\linewidth}{@{}P{40mm} L@{}}

@@ -15,4 +15,4 @@ reporters in the advisory unless you'd rather we didn't.
 
 ## Supported versions
 
-Only the latest release, the one running at slotty.msaeedsaeedi.com, gets fixes.
+Only the latest release, the one running at uniflow.msaeedsaeedi.com, gets fixes.

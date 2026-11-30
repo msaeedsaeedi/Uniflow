@@ -1,7 +1,10 @@
 \chapter{Cost model}\label{ch:cost}
 \chapterstatus{complete}{2026-11-16}{AWS Price List API (us-east-1), \src{infra/aws/app/variables.tf}}
 
-The budget is \$55 a month for the \code{slotty-prod} account (ADR-030) (\cref{sec:aws-guardrails}). The
+Production runs in the standalone account (ADR-037), whose usage budget is also \$55 a month
+(\src{infra/aws/account}); \code{slotty-prod} was retired on 2026-11-25 and now costs only its
+final snapshot, a few cents. The table below is the us-east-1 estimate the design started from
+(ADR-030). The
 estimate below uses on-demand list prices for us-east-1, checked against the AWS Price List API on
 2026-11-16, and 730 hours a month. Fargate Spot has no list price; its line assumes the usual
 discount of about 70\,\%.
@@ -52,6 +55,16 @@ discount of about 70\,\%.
   seconds while a tab is visible. At 300 students with about an hour a day in the app that is
   roughly 540\,000 requests a month, about \$0.55 on API Gateway, plus one indexed count query
   each on RDS. It stays inside the lines above.
+\end{note}
+
+\begin{note}
+  Offline pre-loading (issue \#162) asks for the account's page list when the app opens or comes
+  back to the screen, at most every 5 minutes, and downloads only pages whose version changed;
+  every saved page changes version once a day (its date). At 300 users, about 4 syncs a day and
+  10 pages each (TAs around 40) that is roughly 36\,000 list requests and 90\,000--120\,000 page
+  loads a month: about \$0.15 on API Gateway, a few minutes of web CPU, and a fixed 14 grouped
+  queries per list on RDS. Pages are 6--10\,KB compressed, so under 1.5\,GB a month through
+  CloudFront's free allowance. It stays inside the lines above.
 \end{note}
 
 \section{Growth}

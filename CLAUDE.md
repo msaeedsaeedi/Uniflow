@@ -12,6 +12,7 @@ Uniflow: demo scheduling and evaluation for university courses. System documenta
 
 ## Way of working
 - Work is planned in the **Uniflow GitHub Project** (backlog, two-week sprints, release milestones; docs ch. 13). Build only issues in the current sprint; new ideas and findings become a Backlog issue, not code.
+- Work in small slices (docs ch. 13): each issue fits a sprint and is testable and releasable alone; release every sprint, and never let one feature hold back a release. Don't start an epic unless the need is vital and the owner agrees; if one is started, build it on `epic/<issue>-<slug>` (sub-issue PRs into it, merge `dev` in) and merge it into `dev` once, after the owner has tested it as a whole. If work starts to sprawl, stop and propose cutting scope.
 - Branch off `dev` (the default branch) as `<type>/<issue>-<slug>`; open a pull request into `dev` from the template with `Closes #<issue>` and a release-notes label. GitHub deletes the branch when the PR merges (repository setting; `dev` and `master` are protected).
 - Conventional Commits for commit messages and PR titles: `type(scope): summary` (`feat`, `fix`, `docs`, `chore`, `ci`, `build`, `refactor`, `test`, `perf`, `revert`; `!` for breaking), issue in the footer (`Refs #N`/`Closes #N`). Release PRs are `chore(release): vX.Y.Z`.
 - GitOps (ADR-027): `master` is production. Merging into `dev` deploys nothing; merging a release PR (`dev` → `master`, with a new `package.json` version) deploys, then tags `vX.Y.Z` and publishes the release (`.github/workflows/deploy.yml`). Hotfixes are `hotfix/*` PRs into `master`; rollback is a revert PR into `master`. Merge the Back-merge PR it opens afterwards. Never open or merge a PR into `master` without the user's go-ahead.
@@ -34,12 +35,12 @@ Uniflow: demo scheduling and evaluation for university courses. System documenta
 
 ## Deployment
 - Application: merge a release PR into `master` (docs ch. 9); `.github/workflows/deploy.yml` builds both ARM64 images (`docker-bake.hcl`), runs migrations as a one-off ECS task when `prisma/migrations` changed, rolls out web and worker and checks `/health` reports the new release (`infra/aws/deploy.sh`, ADR-022).
-- Infrastructure: Terraform in `infra/aws/org` (management account), `infra/aws/account` (the standalone account, ADR-037) and `infra/aws/app`, run through `infra/aws/app/tf.sh <slotty|uniflow>` (slotty-prod, us-east-1; or the standalone account, ap-southeast-2). Always show `terraform plan` and get approval before `apply`; never apply unreviewed.
+- Infrastructure: Terraform in `infra/aws/org` (management account), `infra/aws/account` (the standalone account, ADR-037) and `infra/aws/app`, run through `infra/aws/app/tf.sh uniflow` (production, the standalone account in ap-southeast-2). The `slotty` deployment (slotty-prod, us-east-1) was retired on 2026-11-25; only its final snapshot remains. Always show `terraform plan` and get approval before `apply`; never apply unreviewed.
 - Migrations must keep the previous release working (expand, then contract in a later release): rollback does not undo them.
 
 ## Decided (don't re-ask; propose a superseding ADR instead)
 - AWS architecture and its trade-offs are ADR-001… in docs chapter 14 (`docs/chapters/14-decisions.tex`).
-- Budget is $55/month for slotty-prod (ADR-030), enforced by SCPs and AWS Budgets; estimate cost changes in docs chapter 12.
+- Budget is $55/month for the production account (ADR-030, ADR-037), watched by AWS Budgets; it runs on the AWS Free plan's credits until the upgrade (#146). Estimate cost changes in docs chapter 12.
 - No RDS Proxy or transaction-mode pooler: the worker needs LISTEN/NOTIFY.
 
 ## Never
