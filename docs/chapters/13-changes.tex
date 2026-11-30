@@ -26,6 +26,15 @@ the repository's issues and pull requests.
     sprint. Then, before the next issue is started, the backlog is triaged (issues and findings
     added since the last planning get a priority and size) and the next milestone and sprint are
     planned.
+  \item[Small slices] Work is sized to ship. An issue fits one sprint and can be tested, finished
+    and released on its own; a larger idea is split into such slices, and each slice releases in
+    turn. A release every sprint matters more than any one feature, so nothing may hold back the
+    release of what is already done. An epic (a parent issue with sub-issues) is the exception, not the
+    plan: it is started only for a vital need, built on its own branch \code{epic/<issue>-<slug>}
+    (sub-issue pull requests go into it, \code{dev} is merged in, never rebased), and merges into
+    \code{dev} once, after the owner has tested it as a whole. The offline-first epic (\#160) is why:
+    started without a pressing need, it grew to 16 sub-issues over three test rounds, had to be
+    reverted out of \code{dev}, and paused releases for a week.
   \item[Security] Vulnerabilities are reported and tracked privately (\src{SECURITY.md}, draft
     security advisories); the public issue for one names the work, not the weakness, until its
     fix is released.
