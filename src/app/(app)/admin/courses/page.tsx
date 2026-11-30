@@ -1,4 +1,3 @@
-import Link from "@/components/app-link";
 import { Plus } from "lucide-react";
 import { assignStaffAction, createCourseAction, removeStaffAction, setCourseArchivedAction } from "@/app/actions/admin";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -72,9 +71,9 @@ export default async function AdminCoursesPage({ searchParams }: PageProps<"/adm
                 <Card className="gap-3 p-4 text-sm">
                   <div className="flex flex-wrap items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <Link href={`/courses/${c.id}/manage`} className="font-medium hover:underline">
+                      <p className="font-medium">
                         {c.code} — {c.title}
-                      </Link>
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {c.term} · {tzLabel(c.timezone)}
                       </p>

@@ -7,7 +7,7 @@ import { assertRule, DomainError } from "@/domain/result";
 import { visibleMarks, type VisibleMarks } from "@/domain/student-demo";
 import { dayRange, fmtData } from "@/lib/time";
 import { db, type Tx } from "@/server/db";
-import { assertAdmin, assertAssignmentRole, assertCourseRole, assertCourseWritable, courseHasInstructor, STAFF, type Actor } from "./access";
+import { assertAssignmentRole, assertCourseRole, assertCourseWritable, courseHasInstructor, STAFF, type Actor } from "./access";
 import { audit } from "./audit";
 import { notify, unseenEarlier } from "./notify";
 import { marksKey } from "@/domain/notifications";
@@ -508,67 +508,16 @@ async function announceMarks(tx: Tx, evaluation: { id: string; studentId: string
 }
 
 /**
- * Withdraw held marks before they reach the student (ADR-032): only the TA who submitted them.
+ * Withdraw held marks before they reach the student (ADR-032, ADR-040): only the TA who submitted them.
  * They go back to DRAFT; the student was never told, so nobody is notified.
  */
 export async function withdrawEvaluation(actor: Actor, evaluationId: string, now = new Date()) {
   return db.$transaction(async (tx) => {
     const { evaluation } = await loadForStaff(tx, actor, evaluationId);
-    const check = canWithdraw(evaluation, { kind: "staff", id: actor.id }, now);
+    const check = canWithdraw(evaluation, actor.id, now);
     assertRule(check, evaluation.submittedById !== actor.id && evaluation.releaseAt ? "FORBIDDEN" : "CONFLICT");
     await takeBack(tx, evaluationId, now);
     await audit(tx, actor, { action: "evaluation.withdraw", entityType: "Evaluation", entityId: evaluationId, before: { releaseAt: evaluation.releaseAt!.toISOString() } });
-  });
-}
-
-/**
- * An admin withdraws held marks from the console, with a reason (ADR-032): a narrow moderation
- * exception to admins being read-only in courses (ADR-025). The submitting TA is told why.
- */
-export async function adminWithdrawEvaluation(actor: Actor, evaluationId: string, reason: string, now = new Date()) {
-  assertAdmin(actor);
-  assertRule(checkReason(reason, { missing: "Say why the marks are being withdrawn; the TA sees it." }), "INVALID", "reason");
-  return db.$transaction(async (tx) => {
-    const evaluation = await tx.evaluation.findUnique({
-      where: { id: evaluationId },
-      include: { assignment: { select: { title: true, courseId: true } }, student: { select: { name: true } } },
-    });
-    if (!evaluation) throw new DomainError("Evaluation not found.", "NOT_FOUND");
-    assertRule(canWithdraw(evaluation, { kind: "admin" }, now), "CONFLICT");
-    await takeBack(tx, evaluationId, now);
-    await audit(tx, actor, {
-      action: "evaluation.withdraw",
-      entityType: "Evaluation",
-      entityId: evaluationId,
-      before: { releaseAt: evaluation.releaseAt!.toISOString(), submittedById: evaluation.submittedById },
-      after: { reason: reason.trim(), by: "admin" },
-    });
-    if (evaluation.submittedById) {
-      await notify(tx, [evaluation.submittedById], {
-        type: "evaluation.withdrawn",
-        title: `Marks withdrawn: ${evaluation.assignment.title}`,
-        body: `A Uniflow admin withdrew ${evaluation.student.name}'s marks before they were released:\n"${reason.trim()}"`,
-        link: `/courses/${evaluation.assignment.courseId}/manage/assignments/${evaluation.assignmentId}/evaluate/${evaluation.studentId}`,
-      });
-    }
-  });
-}
-
-/** Every held release across courses, soonest first, for the admin console (ADR-032). */
-export async function adminListHeldMarks(actor: Actor) {
-  assertAdmin(actor);
-  return db.evaluation.findMany({
-    where: { status: "SUBMITTED", releaseAt: { not: null } },
-    select: {
-      id: true,
-      releaseAt: true,
-      totalMarks: true,
-      student: { select: { name: true, email: true } },
-      submittedBy: { select: { name: true } },
-      assignment: { select: { title: true, maxMarks: true, course: { select: { id: true, code: true, timezone: true } } } },
-    },
-    orderBy: { releaseAt: "asc" },
-    take: 200,
   });
 }
 

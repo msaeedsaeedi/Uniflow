@@ -68,12 +68,12 @@ export function canManageTAs(role: CourseRole | null, hasInstructor: boolean): R
 }
 
 /**
- * Admins moderate: they can open any course and read it, but never change
- * course data (marks, bookings, slots, roster, settings) from inside it. Staff
- * and archiving are handled from the admin console.
+ * Admins run the service and don't work inside courses (ADR-040): they never
+ * open a course's pages or change its data. Staff and archiving are handled
+ * from the admin console. Kept as a second check behind `courseRoleOf`.
  */
 export function canChangeCourseData(actor: { isAdmin: boolean }): RuleResult {
-  return actor.isAdmin ? deny("Admins view courses read-only. Staff and archiving are managed under Administration → Courses.") : allow;
+  return actor.isAdmin ? deny("Admins don't open courses. Staff and archiving are managed under Administration → Courses.") : allow;
 }
 
 /**

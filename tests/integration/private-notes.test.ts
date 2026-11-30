@@ -45,7 +45,7 @@ describe("private notes (ADR-031)", () => {
     expect(bodies(await sheetNotes(ta))).toEqual(["Tara's note"]);
     expect(bodies(await sheetNotes(ta2))).toEqual(["Theo's note"]);
     expect(bodies(await sheetNotes(inst))).toEqual(["Tara's note", "Theo's note"]);
-    expect(await sheetNotes(admin)).toEqual([]);
+    await expect(sheetNotes(admin)).rejects.toThrow(/not found/i);
 
     expect((await sheetNotes(ta))[0]).toMatchObject({ mine: true, author: "Tara TA" });
     expect((await sheetNotes(inst)).every((n) => !n.mine)).toBe(true);
@@ -54,10 +54,10 @@ describe("private notes (ADR-031)", () => {
     expect(bodies(await recordNotes(ta))).toEqual(["Tara's note"]);
     expect(bodies(await recordNotes(ta2))).toEqual(["Theo's note"]);
     expect(bodies(await recordNotes(inst))).toEqual(["Tara's note", "Theo's note"]);
-    expect(await recordNotes(admin)).toEqual([]);
+    await expect(recordNotes(admin)).rejects.toThrow(/not found/i);
 
     // Nothing that returns a whole evaluation carries notes.
-    for (const who of [ta, ta2, inst, admin]) {
+    for (const who of [ta, ta2, inst]) {
       expect(JSON.stringify(await listAssignmentRoster(who, assignment.id))).not.toMatch(/'s note/);
       expect(JSON.stringify((await getStudentRecord(who, assignment.id, ann.id)).evaluation)).not.toMatch(/'s note/);
     }
@@ -71,9 +71,7 @@ describe("private notes (ADR-031)", () => {
 
     const [forInstructor] = await listReviewQueue(inst, course.id);
     expect(bodies(forInstructor.notes)).toEqual(["Tara's note"]);
-    const [forAdmin] = await listReviewQueue(admin, course.id);
-    expect(forAdmin.notes).toEqual([]);
-    expect(JSON.stringify(forAdmin)).not.toMatch(/'s note/);
+    await expect(listReviewQueue(admin, course.id)).rejects.toThrow(/not found/i);
   });
 
   it("changes only the saver's own note, so a colleague can't overwrite or wipe it", async () => {
@@ -100,6 +98,7 @@ describe("private notes (ADR-031)", () => {
 
     const sheetNotes = async (who: typeof ta) => (await getMarkingSheet(who, assignment.id, { studentId: ann.id })).rows[0].evaluation!.notes;
     expect(await sheetNotes(inst)).toEqual([expect.objectContaining({ body: "An earlier note", author: null, mine: false })]);
-    for (const who of [ta, ta2, admin]) expect(await sheetNotes(who)).toEqual([]);
+    for (const who of [ta, ta2]) expect(await sheetNotes(who)).toEqual([]);
+    await expect(sheetNotes(admin)).rejects.toThrow(/not found/i);
   });
 });

@@ -77,8 +77,8 @@ describe("who can hold which role", () => {
     await expect(updateCourse(ta, course.id, { code: "CS101", title: "X", term: "T", timezone: "UTC" })).rejects.toThrow(/instructor/);
     await expect(setCourseArchived(ta, course.id, true)).rejects.toThrow(/instructor/);
     // Admins read courses but change nothing inside them; staff go through the console.
-    await expect(addMember(admin, course.id, { email: "co@uni.edu", name: "Co", role: "INSTRUCTOR" })).rejects.toThrow(/read-only/);
-    await expect(setCourseArchived(admin, course.id, true)).rejects.toThrow(/read-only/);
+    await expect(addMember(admin, course.id, { email: "co@uni.edu", name: "Co", role: "INSTRUCTOR" })).rejects.toThrow(/not found/i);
+    await expect(setCourseArchived(admin, course.id, true)).rejects.toThrow(/not found/i);
     await adminAssignStaff(admin, course.id, { email: "co@uni.edu", name: "Co", role: "INSTRUCTOR" });
     await setCourseArchived(prof, course.id, true);
   });

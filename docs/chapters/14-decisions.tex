@@ -340,7 +340,7 @@ Add one for every deliberate trade-off.
   {More than one maintainer merges regularly (add required reviews and a merge queue), or a
    staging environment fits the budget (deploy \code{master} there and releases to production).}
 
-\adr{025}{Admins read courses; only instructors manage TAs; nobody switches between student and staff in a course}{2026-11-21}{Accepted; narrows ADR-019: admins no longer act as instructors, TAs no longer manage TAs}
+\adr{025}{Admins read courses; only instructors manage TAs; nobody switches between student and staff in a course}{2026-11-21}{Accepted; narrows ADR-019: admins no longer act as instructors, TAs no longer manage TAs; ``admins read courses'' superseded by ADR-040}
   {The role audit for issue \#8 found that admins counted as instructors in every course, so they
    could mark, release and review marks, move and cancel students' bookings and change slots, all
    from inside the course. A TA could add, promote, demote and remove other TAs, so one TA could
@@ -487,8 +487,8 @@ Add one for every deliberate trade-off.
    no author. Notes are a marker's own memory of a demo, sometimes about the student as a person.}
   {Each staff member keeps one private note per evaluation in \code{EvaluationNote} (author,
    text). Only its author and the course's \emph{enrolled} instructors read it
-   (\code{canReadPrivateNote}): not other TAs, and not admins, although admins read courses as
-   instructors (ADR-025). Saving changes only the saver's own note. Notes are loaded on their own
+   (\code{canReadPrivateNote}): not other TAs, and not admins, although admins then read courses as
+   instructors (ADR-025; since ADR-040 they don't open courses at all). Saving changes only the saver's own note. Notes are loaded on their own
    (\code{readableNotes}), never through \code{Evaluation}. Existing notes were copied in without
    an author and are for instructors only. The old column stays, unmodeled, until a later release
    drops it (expand, then contract).}
@@ -500,7 +500,7 @@ Add one for every deliberate trade-off.
    and filtering the field in each query (the next query would leak it again).}
   {Moderators need notes for disputes, or staff ask for notes shared between co-markers.}
 
-\adr{032}{A TA's release waits 24 hours when nobody reviews it}{2026-11-23}{Accepted; narrows ADR-025 for withdrawing held marks}
+\adr{032}{A TA's release waits 24 hours when nobody reviews it}{2026-11-23}{Accepted; narrows ADR-025 for withdrawing held marks; admin withdraw removed by ADR-040}
   {In a course without an instructor, a TA's submit released marks to the student at once: nobody
    else saw them first, and a mistake (or a mark lowered after a student's question) reached the
    student before anyone could stop it.}
@@ -687,3 +687,24 @@ Add one for every deliberate trade-off.
    quietly drop an instructor's correction; queuing attendance, which tells the student and
    changes their booking hours late.}
   {A shared-device incident involves sealed drafts, or browsers drop Background Sync.}
+
+\adr{040}{Admins run the service and don't read academic data}{2026-11-30}{Accepted; supersedes ``admins read courses'' in ADR-025 and the admin withdraw in ADR-032}
+  {An admin opened every course as its instructor (ADR-025): rosters, bookings, all marks,
+   feedback and review comments, and could withdraw a TA's held marks from the console
+   (ADR-032). The audit log showed marks before and after. The admin is the person who runs the
+   service, who may be a student at the same university, while a department approving a pilot
+   asks who can see students' marks. Since ADR-025 admins could not change anything inside a
+   course, so reading it never helped them fix a problem: the support they give is about
+   accounts (invites, resets, mistyped emails, disabling) and email delivery.}
+  {\code{courseRoleOf} gives admins no role in any course, so every course page and service
+   answers ``not found''; \code{canChangeCourseData} stays as a second check. The console keeps
+   accounts, course setup (create, name staff, archive; a course shows its staff and counts),
+   the email queue, the Pipeline and the audit log. The audit log shows who did what and when
+   for everything, but before/after details only for accounts, courses and email
+   (\code{adminSeesAuditDetails}). A person's page counts their upcoming bookings. \route{/admin/marks}
+   and the admin withdraw are removed: during the 24-hour hold only the submitting TA withdraws.}
+  {A mistaken release in a course without an instructor can only be stopped by its TA, or by
+   naming an instructor, who can then return the marks. A problem inside a course (a student
+   who can't book, a disputed mark) goes to its staff; the admin can't look first. Oversight of
+   marks across courses needs a department coordinator role, tracked separately.}
+  {A department asks for oversight of its courses' marks, or support needs to see inside courses.}

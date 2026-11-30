@@ -16,27 +16,26 @@ export interface Actor {
 export const STAFF: CourseRole[] = ["INSTRUCTOR", "TA"];
 
 /**
- * The actor's role in a course. Admins read any course as if they were its
- * instructor, but every change is refused for them (`assertCourseWritable`).
+ * The actor's role in a course, from their enrollment. Admins are never
+ * enrolled, so they have no role in any course and can't open one (ADR-040).
  */
 export async function courseRoleOf(tx: Tx, actor: Actor, courseId: string): Promise<CourseRole | null> {
   const enrollment = await tx.enrollment.findUnique({
     where: { courseId_userId: { courseId, userId: actor.id } },
     select: { role: true },
   });
-  if (enrollment) return enrollment.role;
-  return actor.isAdmin ? "INSTRUCTOR" : null;
+  return enrollment?.role ?? null;
 }
 
 export interface AccessOptions {
-  /** The call changes course data: refused for admins and in archived (read-only) courses. */
+  /** The call changes course data: refused in archived (read-only) courses. */
   write?: boolean;
 }
 
 export const ARCHIVED_MESSAGE = "This course is archived and read-only. Restore it in Settings to make changes.";
 
 /**
- * Every change to course data passes here: admins only read courses
+ * Every change to course data passes here: never by an admin
  * (`canChangeCourseData`), and archived courses are read-only.
  */
 export function assertCourseWritable(actor: Actor, course: { archived: boolean }): void {
@@ -56,7 +55,6 @@ export async function assertCourseRole(
   if (!roles.includes(role)) throw new DomainError("You don't have permission to do that.", "FORBIDDEN");
   if (opts.write) {
     const course = await tx.course.findUnique({ where: { id: courseId }, select: { archived: true } });
-    // An admin's role doesn't come from an enrollment, so the course may not exist.
     if (!course) throw new DomainError("Course not found.", "NOT_FOUND");
     assertCourseWritable(actor, course);
   }
