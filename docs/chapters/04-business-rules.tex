@@ -397,6 +397,14 @@ How much people are told (\src{src/domain/notifications.ts}, ADR-018):
   \bottomrule
 \end{xltabular}}
 
+\section[Admin Pipeline]{Admin Pipeline (\src{src/domain/pipeline.ts})}\label{sec:rules-pipeline}
+\begin{itemize}
+  \item \textbf{Who is on it} (\code{adminPipeline}): accounts that are staff in at least one course, and invited or active accounts in no course yet (only staff are invited outside a roster). Admins, platform accounts, disabled accounts and students are left out.
+  \item \textbf{Stage} (\code{pipelineStage}): the furthest step reached across the person's active courses as staff, since when it was first reached. Invited (account created) $\rightarrow$ Signed in (invite accepted) $\rightarrow$ Course (first staff enrollment) $\rightarrow$ Assignment (first assignment) $\rightarrow$ Slots open (first published slot) $\rightarrow$ Students booked (first booking not cancelled) $\rightarrow$ Demos run (first attendance recorded) $\rightarrow$ Marks submitted (first marks submitted). A co-TA's work counts, since the course got there; archived courses don't.
+  \item \textbf{Follow-up email} (\code{outreachEmail}): one template per stage, greeting by first name, naming the next step and linking to where it's done, signed by the admin. It opens as a Gmail draft (\code{gmailComposeUrl}); opening it is audited as \code{pipeline.email} with the stage, which the page shows as ``last emailed''.
+  \item Only counts of students and bookings, never names, bookings or marks.
+\end{itemize}
+
 \section{Time}
 
 Times are stored in UTC. They're shown and entered in the \textbf{course timezone} (\src{src/lib/time.ts}: \code{fmt}, \code{fmtTimeRange}, \code{fromLocalInput}). Courses can use Pakistan time only for now (\code{SUPPORTED_TIMEZONES}). Each user picks a 12- or 24-hour clock; \code{fmt} reads it for the current request (\src{src/server/clock.ts}), while data formats (CSV, form values) stay 24-hour via \code{fmtData}. Emails sent by the worker use the 12-hour clock.

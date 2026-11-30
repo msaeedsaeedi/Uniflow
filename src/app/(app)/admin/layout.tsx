@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         base="/admin"
         items={[
           { href: "", label: "Overview" },
+          { href: "/pipeline", label: "Pipeline" },
           { href: "/users", label: "Users" },
           { href: "/courses", label: "Courses" },
           { href: "/email", label: "Email", badge: failed },
