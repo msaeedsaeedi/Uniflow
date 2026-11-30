@@ -41,7 +41,7 @@ export async function authenticate(email: string, password: string, ip: string |
   const ok = await verifyPassword(user?.passwordHash ?? (await (dummyHash ??= hashPassword("not-a-real-password"))), password);
   if (!user || !ok) {
     await recordAttempt(db, "SIGN_IN_FAILURE", [account, network], now);
-    throw new DomainError("Incorrect email or password.");
+    throw new DomainError("Incorrect email or password. New to Uniflow? Set your password from your invite email first.");
   }
   await db.authAttempt.deleteMany({ where: { kind: "SIGN_IN_FAILURE", keyHash: account } });
   if (user.status === "DISABLED") throw new DomainError("This account has been disabled.");
@@ -67,7 +67,7 @@ export async function issueInvite(tx: Tx, user: { id: string; email: string; nam
   const link = absoluteUrl(`/invite/${token}`);
   const content = renderEmail({
     title: "You're invited to Uniflow",
-    body: `Hi ${user.name},\n\n${context}\n\nSet your password to get started (link valid for ${INVITE_DAYS} days):\n${link}\n\nNew to Uniflow? See how it works: ${absoluteUrl("/")}\nQuestions? Email ${SUPPORT_EMAIL}.`,
+    body: `Hi ${user.name},\n\n${context}\n\nUniflow is where your course's demos are booked, run and marked. Set your password to get started (link valid for ${INVITE_DAYS} days):\n${link}\n\nNew to Uniflow? See how it works: ${absoluteUrl("/")}\nQuestions? Email ${SUPPORT_EMAIL}.`,
   });
   await queueEmail(tx, user.email, "You're invited to Uniflow", content);
   return token;
@@ -105,10 +105,17 @@ export async function acceptInvite(token: string, input: { name: string; passwor
  * recipient over theirs silently gets nothing more this hour (`canEmailReset`).
  * A new reset link voids any earlier unused one.
  *
+ * `purpose: "invite"` is "Didn't get your invite?" on the sign-in page: the same
+ * rules and outcome (an invited account gets a new invite, an active one a reset
+ * link), with the invite worded for it.
+ *
  * `byAdmin`: sent from the admin console, which isn't limited (the admin sees
  * the result, and only admins can do it).
  */
-export async function requestPasswordReset(email: string, opts: { ip?: string | null; byAdmin?: boolean; now?: Date } = {}): Promise<void> {
+export async function requestPasswordReset(
+  email: string,
+  opts: { ip?: string | null; byAdmin?: boolean; now?: Date; purpose?: "reset" | "invite" } = {},
+): Promise<void> {
   const now = opts.now ?? new Date();
   const network = opts.byAdmin ? null : networkKey(opts.ip ?? null);
   const account = accountKey(email);
@@ -121,7 +128,11 @@ export async function requestPasswordReset(email: string, opts: { ip?: string | 
     if (!opts.byAdmin && !canEmailReset((await recentAttempts(tx, "RESET_EMAIL", account, reset.windowMs, now)).count)) return;
     await recordAttempt(tx, "RESET_EMAIL", [account], now);
     if (user.status === "INVITED") {
-      await issueInvite(tx, user, "You asked to reset your password, but haven't activated your account yet.");
+      await issueInvite(
+        tx,
+        user,
+        opts.purpose === "invite" ? "Here is a new link to set up your account." : "You asked to reset your password, but haven't activated your account yet.",
+      );
       return;
     }
     await tx.authToken.updateMany({ where: { userId: user.id, type: "PASSWORD_RESET", usedAt: null }, data: { usedAt: now } });

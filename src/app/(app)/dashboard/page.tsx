@@ -1,7 +1,7 @@
 import Link from "@/components/app-link";
 import { courseFallbacks } from "@/lib/offline-urls";
 import { redirect } from "next/navigation";
-import { CalendarClock, ExternalLink, GraduationCap, MapPin, Plus, Presentation, Users } from "lucide-react";
+import { CalendarClock, Check, ExternalLink, GraduationCap, MapPin, Plus, Presentation, Users } from "lucide-react";
 import { AddToCalendar } from "@/components/add-to-calendar";
 import { DemoDaySummary } from "@/components/demo-day";
 import { Countdown } from "@/components/live";
@@ -17,7 +17,8 @@ import { requireUser } from "@/server/auth/session";
 import { bookingCalendarOptions } from "@/server/services/calendar";
 import { getDemoDay } from "@/server/services/demo-day";
 import { canCreateCourseFor, myRoleKinds } from "@/server/services/courses";
-import { getHome, type Home } from "@/server/services/home";
+import { getGettingStarted, getHome, type Home } from "@/server/services/home";
+import type { GettingStartedStep } from "@/domain/getting-started";
 
 type Studying = NonNullable<Home["studying"]>;
 
@@ -32,7 +33,7 @@ export default async function DashboardPage() {
   const now = new Date();
   const home = await getHome(user, now);
   const [roles, canCreate] = await Promise.all([home.teaching ? myRoleKinds(user) : null, canCreateCourseFor(user)]);
-  const demoDay = roles?.hosts ? await getDemoDay(user, { now }) : null;
+  const [demoDay, steps] = await Promise.all([roles?.hosts ? getDemoDay(user, { now }) : null, getGettingStarted(user, { canCreateCourse: canCreate.ok })]);
   const both = Boolean(home.teaching && home.studying);
   const firstName = user.name.split(" ")[0];
 
@@ -54,7 +55,9 @@ export default async function DashboardPage() {
 
       <InstallHint />
 
-      {!home.hasAnyCourse && (
+      {steps && <GettingStarted steps={steps} />}
+
+      {!home.hasAnyCourse && !steps && (
         <EmptyState title="You're not in any course yet">
           Students: your TA or instructor adds you by email, and you&apos;ll get a notification when they do.
           <br />
@@ -93,6 +96,51 @@ export default async function DashboardPage() {
         </details>
       )}
     </div>
+  );
+}
+
+/** New staff: the four steps to students booking demos, until they're all done (#208). */
+function GettingStarted({ steps }: { steps: GettingStartedStep[] }) {
+  const next = steps.find((s) => !s.done)!;
+  const done = steps.filter((s) => s.done).length;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Get started</CardTitle>
+        <CardDescription>
+          {done} of {steps.length} done. Then students can book their demos.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ol className="space-y-3">
+          {steps.map((s, i) => (
+            <li key={s.key} className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium",
+                  s.done ? "border-transparent bg-[var(--success)] text-white" : s === next ? "border-primary text-primary" : "text-muted-foreground",
+                )}
+              >
+                {s.done ? <Check className="size-3.5" /> : i + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className={cn("text-sm font-medium", s.done && "text-muted-foreground line-through")}>
+                  {s.label}
+                  <span className="sr-only">{s.done ? " (done)" : ""}</span>
+                </p>
+                {!s.done && <p className="text-xs text-muted-foreground">{s.hint}</p>}
+              </div>
+              {s === next && (
+                <Button asChild size="sm">
+                  <Link href={s.href}>Start</Link>
+                </Button>
+              )}
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
   );
 }
 

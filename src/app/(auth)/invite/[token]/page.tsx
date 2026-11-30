@@ -23,8 +23,11 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
         <Card>
           <CardContent>
             <p className="mb-5 text-[var(--text-2)]">
-              This invitation is invalid or has already been used. If you&apos;ve set a password, just sign in. Otherwise, use &ldquo;Forgot
-              password&rdquo; with the same email to get a fresh link. Still stuck? Email{" "}
+              This invitation is invalid or has already been used. If you&apos;ve set a password, just sign in. Otherwise,{" "}
+              <Link href="/resend-invite" className="text-[var(--text)] underline underline-offset-2">
+                get a new invite
+              </Link>{" "}
+              with the same email. Still stuck? Email{" "}
               <a href={supportMailto("Invite problem")} className="text-[var(--text)] underline underline-offset-2">
                 {SUPPORT_EMAIL}
               </a>
@@ -44,7 +47,8 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       <Card>
         <CardContent>
           <p className="mb-5 text-[var(--text-2)]">
-            Set a password for <span className="font-medium text-[var(--text)]">{invite.email}</span>.
+            Set a password for <span className="font-medium text-[var(--text)]">{invite.email}</span>. You&apos;ll then see your courses: book
+            and see your demos as a student, or run them as staff.
           </p>
           <ActionForm action={acceptInviteAction} className="space-y-4">
             <input type="hidden" name="token" value={token} />
