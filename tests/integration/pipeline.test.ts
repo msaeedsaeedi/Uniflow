@@ -3,7 +3,7 @@ import { db } from "@/server/db";
 import { bookSlot, markAttendance } from "@/server/services/bookings";
 import { createCourse } from "@/server/services/courses";
 import { getOrCreateEvaluation, saveEvaluation, submitEvaluations } from "@/server/services/evaluations";
-import { adminPipeline, adminRecordOutreach } from "@/server/services/pipeline";
+import { adminPipeline } from "@/server/services/pipeline";
 import { enroll, inHours, makeUser, resetDb, setupCourse } from "./helpers";
 
 beforeEach(resetDb);
@@ -63,7 +63,7 @@ describe("admin pipeline", () => {
     expect(await stageOf(admin, ta.id)).toBeUndefined();
   });
 
-  it("drafts the stage's follow-up and records that it was opened", async () => {
+  it("drafts the follow-up for the person's stage", async () => {
     const admin = await makeUser("Ada Admin", { isAdmin: true });
     const ta = await makeUser("Tara TA");
     await setupCourse(ta);
@@ -71,21 +71,5 @@ describe("admin pipeline", () => {
     expect(compose.searchParams.get("to")).toBe(ta.email);
     expect(compose.searchParams.get("su")).toBe("Getting students to book");
     expect(compose.searchParams.get("body")).toMatch(/^Hi Tara,[\s\S]*Ada Admin$/);
-    await adminRecordOutreach(admin, ta.id);
-    const row = await stageOf(admin, ta.id);
-    expect(row).toMatchObject({ emails: 1 });
-    expect(row?.lastEmailedAt).toBeInstanceOf(Date);
-    const log = await db.auditLog.findFirstOrThrow({ where: { action: "pipeline.email" } });
-    expect(log).toMatchObject({ actorId: admin.id, entityType: "User", entityId: ta.id, after: { stage: "SLOTS_OPEN" } });
-  });
-
-  it("refuses people who aren't on the pipeline", async () => {
-    const admin = await makeUser("Ada Admin", { isAdmin: true });
-    const student = await makeUser("Ann");
-    const ta = await makeUser("Tara TA");
-    const { course } = await setupCourse(ta);
-    await enroll(course.id, [student]);
-    await expect(adminRecordOutreach(admin, student.id)).rejects.toThrow("isn't on the pipeline");
-    await expect(adminRecordOutreach(ta, ta.id)).rejects.toThrow("Admins only.");
   });
 });

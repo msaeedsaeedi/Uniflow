@@ -13,7 +13,6 @@ const VERBS: Record<string, string> = {
   "user.invite_resent": "re-sent the invite to",
   "user.reset_sent": "sent a password reset to",
   "user.update": "edited",
-  "pipeline.email": "opened a follow-up email to",
   "course.create": "created course",
   "course.update": "edited course",
   "course.archive": "archived",

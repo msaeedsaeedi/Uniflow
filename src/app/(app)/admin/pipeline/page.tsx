@@ -7,7 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PIPELINE_STAGES, STAGE_LABEL } from "@/domain/pipeline";
 import { requireAdminUser } from "@/server/auth/session";
 import { adminPipeline } from "@/server/services/pipeline";
-import { EmailButton } from "./email-button";
+import { Mail } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Pipeline" };
 
@@ -40,7 +41,6 @@ export default async function AdminPipelinePage({ searchParams }: PageProps<"/ad
                 <TableHead>Stage</TableHead>
                 <TableHead className="hidden md:table-cell">Courses · students · bookings</TableHead>
                 <TableHead className="hidden lg:table-cell">Last sign-in</TableHead>
-                <TableHead className="hidden sm:table-cell">Last emailed</TableHead>
                 <TableHead className="w-24" />
               </TableRow>
             </TableHeader>
@@ -63,11 +63,16 @@ export default async function AdminPipelinePage({ searchParams }: PageProps<"/ad
                     {r.courses} · {r.students} · {r.bookings}
                   </TableCell>
                   <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">{ago(r.lastSignIn)}</TableCell>
-                  <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
-                    {r.lastEmailedAt ? `${ago(r.lastEmailedAt)}${r.emails > 1 ? ` (${r.emails}×)` : ""}` : "Never"}
-                  </TableCell>
                   <TableCell>
-                    <EmailButton userId={r.id} href={r.compose} name={r.name} />
+                    <a
+                      href={r.compose}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                      aria-label={`Email ${r.name} (opens Gmail)`}
+                    >
+                      <Mail className="size-4" /> Email
+                    </a>
                   </TableCell>
                 </TableRow>
               ))}

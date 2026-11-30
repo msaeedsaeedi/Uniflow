@@ -15,7 +15,6 @@ import {
   adminUpdateUser,
 } from "@/server/services/admin";
 import { markRead } from "@/server/services/inbox";
-import { adminRecordOutreach } from "@/server/services/pipeline";
 import { adminWithdrawEvaluation } from "@/server/services/evaluations";
 
 export async function setDisabledAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -119,9 +118,3 @@ export async function adminWithdrawMarksAction(_: ActionState, fd: FormData): Pr
   });
 }
 
-/** The admin opened a follow-up email from the Pipeline page; the draft itself opens in Gmail. */
-export async function recordOutreachAction(userId: string): Promise<ActionState> {
-  return run(async () => {
-    await adminRecordOutreach(await requireUser(), userId);
-  });
-}
