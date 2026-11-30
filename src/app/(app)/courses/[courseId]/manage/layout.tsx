@@ -35,7 +35,7 @@ export default async function ManageLayout({ children, params }: LayoutProps<"/c
   const base = `/courses/${courseId}/manage`;
   const badges = (
     <>
-      <StatusBadge status={user.isAdmin ? "ADMIN" : role} label={user.isAdmin ? "Viewing as admin" : undefined} tone={user.isAdmin ? "warning" : undefined} />
+      <StatusBadge status={role} />
       {course.archived && <StatusBadge status="ARCHIVED" label="Archived" />}
     </>
   );
@@ -65,15 +65,6 @@ export default async function ManageLayout({ children, params }: LayoutProps<"/c
           </p>
         }
       />
-      {user.isAdmin && (
-        <p role="note" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          You&apos;re viewing this course as an admin, read-only. To add or remove staff, or archive the course, use{" "}
-          <Link href="/admin/courses" className="font-medium underline">
-            Administration → Courses
-          </Link>
-          .
-        </p>
-      )}
       {children}
     </div>
   );

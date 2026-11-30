@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { bookSlot, markAttendance } from "@/server/services/bookings";
 import {
-  adminListHeldMarks,
-  adminWithdrawEvaluation,
   getMyResult,
   getOrCreateEvaluation,
   releaseHeldMarks,
@@ -74,22 +72,11 @@ describe("held mark releases (ADR-032)", () => {
     await expect(withdrawEvaluation(ta, ev.id, at(26))).rejects.toThrow(/already been released/);
   });
 
-  it("lets an admin withdraw from the console with a reason, and tells the TA", async () => {
-    const { ta, ta2, admin, ev } = await setup();
+  it("doesn't let an admin see or withdraw held marks", async () => {
+    const { ta, admin, ev } = await setup();
     await submitEvaluations(ta, [ev.id], T0);
-    expect((await adminListHeldMarks(admin)).map((e) => e.id)).toEqual([ev.id]);
-    await expect(adminListHeldMarks(ta)).rejects.toThrow(/Admins only/);
-    await expect(adminWithdrawEvaluation(ta2, ev.id, "nope", at(1))).rejects.toThrow(/Admins only/);
-    await expect(adminWithdrawEvaluation(admin, ev.id, "  ", at(1))).rejects.toThrow(/Say why/);
-
-    await adminWithdrawEvaluation(admin, ev.id, "Totals look swapped with another student", at(1));
-    expect(await statusOf(ev.id)).toMatchObject({ status: "DRAFT", releaseAt: null });
-    const [notice] = await db.notification.findMany({ where: { userId: ta.id, type: "evaluation.withdrawn" } });
-    expect(notice.body).toContain("Totals look swapped");
-    expect(await db.auditLog.findFirst({ where: { action: "evaluation.withdraw", actorId: admin.id } })).toMatchObject({ after: { reason: "Totals look swapped with another student", by: "admin" } });
-    // Admins stay read-only on course pages: the course-side withdraw refuses them.
-    await submitEvaluations(ta, [ev.id], at(2));
-    await expect(withdrawEvaluation(admin, ev.id, at(3))).rejects.toThrow();
+    await expect(withdrawEvaluation(admin, ev.id, at(1))).rejects.toThrow(/not found/i);
+    expect(await statusOf(ev.id)).toMatchObject({ status: "SUBMITTED" });
   });
 
   it("an instructor added during the hold can finalize early, and the worker then releases nothing", async () => {

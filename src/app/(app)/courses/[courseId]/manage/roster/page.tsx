@@ -16,10 +16,9 @@ export default async function RosterPage({ params }: PageProps<"/courses/[course
   const user = await requireUser();
   const [members, { role }] = await Promise.all([load(listMembers(user, courseId)), load(getCourseForActor(user, courseId))]);
   // Admins only read courses; staff changes happen in Administration → Courses.
-  const canEdit = !user.isAdmin;
   // Only instructors manage TAs (`canManageTAs`); instructors are named by an admin.
-  const canManageTAs = canEdit && role === "INSTRUCTOR";
-  const canRemove = (memberRole: string) => canEdit && (memberRole === "STUDENT" || (memberRole === "TA" && canManageTAs));
+  const canManageTAs = role === "INSTRUCTOR";
+  const canRemove = (memberRole: string) => (memberRole === "STUDENT" || (memberRole === "TA" && canManageTAs));
   const counts = { STUDENT: 0, TA: 0, INSTRUCTOR: 0 };
   for (const m of members) counts[m.role]++;
 
@@ -59,7 +58,7 @@ export default async function RosterPage({ params }: PageProps<"/courses/[course
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
-                    {canEdit && m.user.status === "INVITED" && (
+                    {m.user.status === "INVITED" && (
                       <ActionForm action={resendInviteAction} compact>
                         <input type="hidden" name="courseId" value={courseId} />
                         <input type="hidden" name="userId" value={m.userId} />
@@ -84,7 +83,7 @@ export default async function RosterPage({ params }: PageProps<"/courses/[course
           </TableBody>
         </Table>
       </Card>
-      {canEdit && <RosterImport courseId={courseId} canAddTAs={canManageTAs} />}
+      <RosterImport courseId={courseId} canAddTAs={canManageTAs} />
     </div>
   );
 }

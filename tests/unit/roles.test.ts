@@ -49,8 +49,8 @@ describe("who manages whom", () => {
     expect(canManageCourse("STUDENT", false).ok).toBe(false);
   });
 
-  it("keeps admins read-only inside courses", () => {
-    expect(canChangeCourseData({ isAdmin: true })).toMatchObject({ ok: false, reason: expect.stringMatching(/read-only/) });
+  it("keeps admins out of course data", () => {
+    expect(canChangeCourseData({ isAdmin: true })).toMatchObject({ ok: false, reason: expect.stringMatching(/don.t open courses/) });
     expect(canChangeCourseData({ isAdmin: false }).ok).toBe(true);
   });
 });

@@ -43,15 +43,21 @@ async function staffedCourse() {
   return { admin, ta, lead, sam, booking, ...setup };
 }
 
-describe("admins read courses but never change them", () => {
-  it("lets an admin open the roster, slots, marks and review queue", async () => {
+describe("admins run the service and stay out of courses (ADR-040)", () => {
+  it("doesn't let an admin open the roster, slots, marks or review queue", async () => {
     const { admin, course, assignment } = await staffedCourse();
-    expect((await listMembers(admin, course.id)).length).toBe(3);
-    expect((await listAssignmentRoster(admin, assignment.id)).length).toBe(1);
-    await expect(getMarkingSheet(admin, assignment.id, { scope: "everyone" })).resolves.toBeTruthy();
-    await expect(listReviewQueue(admin, course.id)).resolves.toEqual([]);
-    await expect(listRequests(admin, course.id)).resolves.toEqual([]);
-    expect(await pendingReviewCount(admin, course.id)).toBe(0);
+    const reads = [
+      listMembers(admin, course.id),
+      listAssignmentRoster(admin, assignment.id),
+      getMarkingSheet(admin, assignment.id, { scope: "everyone" }),
+      listReviewQueue(admin, course.id),
+      listRequests(admin, course.id),
+      pendingReviewCount(admin, course.id),
+    ];
+    for (const r of await Promise.allSettled(reads)) {
+      expect(r.status).toBe("rejected");
+      expect((r as PromiseRejectedResult).reason.message).toMatch(/not found/i);
+    }
   });
 
   it("refuses every kind of change from inside a course", async () => {
@@ -83,7 +89,7 @@ describe("admins read courses but never change them", () => {
     ];
     for (const r of await Promise.allSettled(refusals)) {
       expect(r.status).toBe("rejected");
-      expect((r as PromiseRejectedResult).reason.message).toMatch(/read-only/);
+      expect((r as PromiseRejectedResult).reason.message).toMatch(/not found|don't open courses/i);
     }
     expect(await db.evaluation.count()).toBe(0);
     expect(await db.enrollment.count({ where: { courseId: course.id } })).toBe(3);

@@ -7,7 +7,6 @@ import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fmt } from "@/lib/time";
 import { requireAdminUser } from "@/server/auth/session";
 import { load } from "@/server/page-utils";
 import { adminGetUser } from "@/server/services/admin";
@@ -101,9 +100,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
               >
                 <input type="hidden" name="userId" value={user.id} />
                 <input type="hidden" name="disabled" value={disabled ? "false" : "true"} />
-                {!disabled && d.bookings.length > 0 && (
+                {!disabled && d.upcomingBookings > 0 && (
                   <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <input type="checkbox" name="releaseBookings" defaultChecked /> also release their {d.bookings.length} upcoming booking{d.bookings.length === 1 ? "" : "s"}
+                    <input type="checkbox" name="releaseBookings" defaultChecked /> also release their {d.upcomingBookings} upcoming booking{d.upcomingBookings === 1 ? "" : "s"}
                   </label>
                 )}
                 <SubmitButton variant={disabled ? "outline" : "destructive"} size="sm">
@@ -143,18 +142,6 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
                 </li>
               ))}
             </ul>
-          )}
-          {d.bookings.length > 0 && (
-            <div className="mt-4 border-t pt-3">
-              <p className="mb-1 text-sm font-medium">Upcoming demos</p>
-              <ul className="space-y-1 text-sm text-muted-foreground">
-                {d.bookings.map((b) => (
-                  <li key={b.id}>
-                    {fmt(b.slot.startsAt, b.assignment.course.timezone, "EEE d MMM, HH:mm")} · {b.assignment.course.code} {b.assignment.title}
-                  </li>
-                ))}
-              </ul>
-            </div>
           )}
         </CardContent>
       </Card>

@@ -41,9 +41,10 @@ export async function adminCreateCourseFor(admin: Page, code: string, instructor
   await admin.getByRole("button", { name: "Create course" }).click();
   await admin.getByRole("search").getByLabel("Search courses").fill(code);
   await admin.getByRole("search").getByLabel("Search courses").press("Enter");
-  const link = admin.getByRole("link", { name: new RegExp(`^${code} — `) });
-  await expect(link).toBeVisible();
-  return (await link.getAttribute("href"))!.match(/courses\/([^/]+)/)![1];
+  // Admins don't open courses (ADR-040): the id comes from the course card's own forms.
+  const card = admin.getByRole("listitem").filter({ hasText: new RegExp(`^${code} — `) });
+  await expect(card).toBeVisible();
+  return (await card.locator('input[name="courseId"]').first().inputValue())!;
 }
 
 export async function importRoster(page: Page, csv: string) {

@@ -100,14 +100,13 @@ describe("held releases (ADR-032)", () => {
     expect(isHeld(held)).toBe(true);
     expect(isHeld({ status: "SUBMITTED", releaseAt: null })).toBe(false);
   });
-  it("lets the submitting TA or an admin withdraw before the release, nobody else", () => {
-    expect(canWithdraw(held, { kind: "staff", id: "ta1" }, now).ok).toBe(true);
-    expect(canWithdraw(held, { kind: "admin" }, now).ok).toBe(true);
-    expect(canWithdraw(held, { kind: "staff", id: "ta2" }, now).ok).toBe(false);
+  it("lets only the submitting TA withdraw before the release", () => {
+    expect(canWithdraw(held, "ta1", now).ok).toBe(true);
+    expect(canWithdraw(held, "ta2", now).ok).toBe(false);
   });
   it("refuses once the release time has passed, and for marks that aren't held", () => {
-    expect(canWithdraw(held, { kind: "staff", id: "ta1" }, held.releaseAt).ok).toBe(false);
-    expect(canWithdraw({ ...held, releaseAt: null }, { kind: "admin" }, now).ok).toBe(false);
-    expect(canWithdraw({ ...held, status: "FINALIZED" }, { kind: "admin" }, now).ok).toBe(false);
+    expect(canWithdraw(held, "ta1", held.releaseAt).ok).toBe(false);
+    expect(canWithdraw({ ...held, releaseAt: null }, "ta1", now).ok).toBe(false);
+    expect(canWithdraw({ ...held, status: "FINALIZED" }, "ta1", now).ok).toBe(false);
   });
 });

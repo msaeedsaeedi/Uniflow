@@ -29,17 +29,17 @@ export function isHeld(evaluation: { status: EvaluationStatus; releaseAt: Date |
 }
 
 /**
- * Who may withdraw held marks before they reach the student: the TA who submitted them, or an
- * admin from the admin console (`by: "admin"`, a moderation exception to ADR-025). Not other TAs.
+ * Who may withdraw held marks before they reach the student: only the TA who submitted them
+ * (ADR-040). Not other TAs, and not admins.
  */
 export function canWithdraw(
   evaluation: { status: EvaluationStatus; releaseAt: Date | null; submittedById: string | null },
-  by: { kind: "staff"; id: string } | { kind: "admin" },
+  actorId: string,
   now: Date,
 ): RuleResult {
   if (!isHeld(evaluation)) return deny("Only marks waiting to be released can be withdrawn.");
   if (evaluation.releaseAt! <= now) return deny("These marks have already been released.");
-  if (by.kind === "staff" && evaluation.submittedById !== by.id) return deny("Only the TA who submitted these marks can withdraw them.");
+  if (evaluation.submittedById !== actorId) return deny("Only the TA who submitted these marks can withdraw them.");
   return allow;
 }
 
@@ -183,8 +183,8 @@ export function canChangeMarkedBooking(evaluation: { status: EvaluationStatus; t
 
 /**
  * Who may read a private note on an evaluation (ADR-031): its author, and the course's enrolled
- * instructors. `enrolledRole` is the viewer's own enrollment in the course, not the role an
- * admin is read as (`courseRoleOf`), so admins never read notes. A note without an author
+ * instructors. `enrolledRole` is the viewer's own enrollment in the course; admins are never
+ * enrolled, so they never read notes. A note without an author
  * (written before notes had one) is for the instructors only.
  */
 export function canReadPrivateNote(note: { authorId: string | null }, viewer: { id: string; enrolledRole: "INSTRUCTOR" | "TA" | "STUDENT" | null }): RuleResult {

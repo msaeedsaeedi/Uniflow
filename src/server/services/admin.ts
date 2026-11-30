@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/domain/result";
 import { db, type Tx } from "@/server/db";
+import { adminSeesAuditDetails } from "@/domain/audit";
 import { canTakeRole } from "@/domain/roles";
 import { courseInput, dropEnrollment, pastRolesHere, rolesElsewhere } from "./courses";
 import { signalOutbox } from "@/server/outbox-signal";
@@ -27,6 +28,11 @@ async function adminTarget(tx: Tx, userId: string) {
   const user = await tx.user.findFirst({ where: { id: userId, ...NOT_PLATFORM } });
   if (!user) throw new DomainError("User not found.", "NOT_FOUND");
   return user;
+}
+
+/** Admins see who did what and when, but course-content details only stay with staff (ADR-040). */
+function redactForAdmin<T extends { action: string; before: unknown; after: unknown }>(e: T): T {
+  return adminSeesAuditDetails(e.action) ? e : { ...e, before: null, after: null };
 }
 
 // ─── Overview ────────────────────────────────────────────────────────────────
@@ -133,7 +139,11 @@ export async function adminListUsers(actor: Actor, opts: { q?: string; filter?: 
   };
 }
 
-/** One user's account, courses, upcoming demos and history, for the admin user page. */
+/**
+ * One user's account, courses and history, for the admin user page. Their
+ * upcoming bookings are only counted (for "release their bookings" when
+ * disabling); history hides course-content details (ADR-040).
+ */
 export async function adminGetUser(actor: Actor, userId: string, now = new Date()) {
   assertAdmin(actor);
   const user = await db.user.findFirst({
@@ -153,12 +163,7 @@ export async function adminGetUser(actor: Actor, userId: string, now = new Date(
   });
   if (!user) throw new DomainError("User not found.", "NOT_FOUND");
   const [bookings, hosting, sessions, invite, history, actions] = await Promise.all([
-    db.booking.findMany({
-      where: { studentId: userId, status: "BOOKED", slot: { startsAt: { gt: now } } },
-      include: { slot: { select: { startsAt: true } }, assignment: { select: { title: true, course: { select: { code: true, timezone: true } } } } },
-      orderBy: { slot: { startsAt: "asc" } },
-      take: 20,
-    }),
+    db.booking.count({ where: { studentId: userId, status: "BOOKED", slot: { startsAt: { gt: now } } } }),
     db.slot.count({ where: { taId: userId, status: { not: "CANCELLED" }, startsAt: { gt: now } } }),
     db.session.findMany({ where: { userId, expiresAt: { gt: now } }, select: { createdAt: true }, orderBy: { createdAt: "desc" } }),
     db.authToken.findFirst({ where: { userId, type: "INVITE", usedAt: null }, orderBy: { createdAt: "desc" }, select: { createdAt: true, expiresAt: true } }),
@@ -172,12 +177,12 @@ export async function adminGetUser(actor: Actor, userId: string, now = new Date(
   ]);
   return {
     user,
-    bookings,
+    upcomingBookings: bookings,
     hostingUpcoming: hosting,
     sessions: { count: sessions.length, lastSignIn: sessions[0]?.createdAt ?? null },
     invite: invite ? { sentAt: invite.createdAt, expiresAt: invite.expiresAt, expired: invite.expiresAt < now } : null,
-    history,
-    actions,
+    history: history.map(redactForAdmin),
+    actions: actions.map(redactForAdmin),
   };
 }
 
@@ -502,7 +507,7 @@ export async function adminAuditLog(actor: Actor, opts: { take?: number; area?: 
   ]);
   const names = new Map<string, string>([...users.map((u) => [u.id, u.name] as const), ...courses.map((c) => [c.id, c.code] as const)]);
   return {
-    entries: page.map((e) => ({ ...e, entityName: names.get(e.entityId) ?? null })),
+    entries: page.map((e) => ({ ...redactForAdmin(e), entityName: names.get(e.entityId) ?? null })),
     nextBefore: rows.length > take ? page[page.length - 1].createdAt.toISOString() : null,
   };
 }

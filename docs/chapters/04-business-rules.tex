@@ -240,7 +240,7 @@ Limits: a web app can't schedule a notification on the device (Notification Trig
 
 \begin{itemize}
   \item \textbf{Where a submit goes} (\code{submitRoute}, ADR-032): with an instructor in the course, a TA's submit waits for review (\code{SUBMITTED}). Without one, it is \textbf{held for 24 hours} (\code{RELEASE_HOLD_HOURS}): it stays \code{SUBMITTED} with \code{releaseAt}, the student sees nothing and isn't notified, and the worker releases it at \code{releaseAt} (\code{releaseHeldMarks}). Corrections after unlocking are held too; the student keeps seeing the earlier marks, marked as being corrected.
-  \item \textbf{Withdrawing held marks} (\code{canWithdraw}): before \code{releaseAt}, the TA who submitted them (\code{submittedById}) can withdraw them; other TAs can't. An admin can withdraw them from \route{/admin/marks} with a reason the TA is told, a narrow exception to admins being read-only in courses (ADR-025). Withdrawn marks go back to \code{DRAFT}, audited as \code{evaluation.withdraw}. An instructor added during the hold can finalize or return held marks as usual, which ends the hold.
+  \item \textbf{Withdrawing held marks} (\code{canWithdraw}, ADR-040): before \code{releaseAt}, only the TA who submitted them (\code{submittedById}) can withdraw them; other TAs and admins can't. Withdrawn marks go back to \code{DRAFT}, audited as \code{evaluation.withdraw}. An instructor added during the hold can finalize or return held marks as usual, which ends the hold.
   \item Only \code{DRAFT} and \code{RETURNED} can be edited. Every rubric row must be scored to submit, and the total must be between 0 and \code{maxMarks}.
   \item What an \textbf{instructor} submits is final at once: they are the reviewer, so it skips \code{SUBMITTED}.
   \item Marking \textbf{before the demo starts} needs a reason (\code{earlyMarkReason}, audited as \code{evaluation.early}).
@@ -249,7 +249,7 @@ Limits: a web app can't schedule a notification on the device (Notification Trig
   \item Marking a student \textbf{with no booking} needs a reason. It's stored on the evaluation (\code{noBookingReason}), flagged in lists, and audited as \code{evaluation.no_booking}.
   \item A total override needs a note. Attendance locks once the evaluation is \code{SUBMITTED} or \code{FINALIZED}.
   \item Only instructors review. Unlocking needs a reason (in a course without an instructor, the TA can unlock).
-  \item \textbf{Private notes belong to their author} (\code{canReadPrivateNote}, ADR-031). Each staff member keeps one note per evaluation (\code{EvaluationNote}); saving changes only their own. A note is read by its author and the course's enrolled instructors only: not other TAs, and not admins, who read courses as instructors but aren't enrolled. Notes from before notes had an author are for the instructors only. Services load notes on their own (\code{readableNotes}), never with the evaluation, and they never reach students, exports, emails or push.
+  \item \textbf{Private notes belong to their author} (\code{canReadPrivateNote}, ADR-031). Each staff member keeps one note per evaluation (\code{EvaluationNote}); saving changes only their own. A note is read by its author and the course's enrolled instructors only: not other TAs, and not admins, who never open courses. Notes from before notes had an author are for the instructors only. Services load notes on their own (\code{readableNotes}), never with the evaluation, and they never reach students, exports, emails or push.
   \item Students see released results only, never drafts or private notes. Unlocking keeps a copy of what the student was shown (\code{Evaluation.released}); until the marks are released again the student keeps seeing it, marked as being corrected, together with any marks question. Releasing clears the copy.
   \item Releasing marks (when submitting is final) asks for confirmation first, and every message uses one word for it: ``released''. Otherwise marks are ``sent for review''.
   \item The marking sheet shows the total as ``--'' while any mark is invalid (non-numeric or outside 0 to the row's maximum).
@@ -265,7 +265,8 @@ Limits: a web app can't schedule a notification on the device (Notification Trig
   \item \textbf{Only instructors manage TAs} (\code{canManageTAs}, ADR-025). TAs add and remove students only. In a course without an instructor, co-TAs are added and removed by an admin from the console. \ui{Add someone} offers \ui{TA} only to instructors, and the import help and template follow. Re-importing a TA unchanged isn't a change and is allowed.
   \item \textbf{Self-service courses are run by a TA} (\code{canCreateCourse}). \route{/courses/new} always makes the creator the course's TA; there is no role choice, and the server ignores one. It is open to TAs and to new staff who aren't in any course yet; students (in a course, TA nowhere) and instructors (who can't also be TAs) are refused, and \ui{New course} is hidden for them.
   \item \textbf{The instructor manages the course; a TA only when there is none} (\code{canManageCourse}, \code{assertCourseManager}). Course details and archiving need it; \ui{Settings} is hidden otherwise.
-  \item \textbf{Admins read courses but never change them} (\code{canChangeCourseData}, ADR-025). They open any course's pages as if they were its instructor (``Viewing as admin'', with a read-only note), but every change is refused: marks, bookings, slots, requests, venues, assignments, roster, settings and archiving. \code{assertCourseWritable(actor, course)} applies it, with the archived check, to every mutation. They are never enrolled either: roster imports skip admin emails, \ui{Assign staff} and \ui{Add someone} refuse them, they can't create a course for themselves (they create it from the console and name its instructor or TA), and a course member can't be made admin.
+  \item \textbf{Admins stay out of courses} (\code{courseRoleOf}, \code{canChangeCourseData}, ADR-040). An admin has no role in any course, so every course page and service answers ``not found'': rosters, bookings, slots, marks, feedback, requests and review. \code{canChangeCourseData} refuses changes as a second check. They set courses up from the console (create, name staff, archive), where a course shows only its staff and counts. They are never enrolled either: roster imports skip admin emails, \ui{Assign staff} and \ui{Add someone} refuse them, they can't create a course for themselves, and a course member can't be made admin.
+  \item \textbf{What the admin console shows of course content} (\code{adminSeesAuditDetails}, ADR-040): the audit log shows every entry's who, what and when, but before/after details only for accounts, courses and email (\code{user.*}, \code{course.*}, \code{email.*}); marks, attendance, bookings, rosters, slots and requests show no details. A person's page counts their upcoming bookings instead of listing them.
   \item \textbf{Access before data.} A roster import or preview checks the caller's access before it screens the rows, since skip reasons name people's other courses. Staff-only counts and lists (\code{listCourseStaff}, \code{openRequestCount}, \code{pendingReviewCount}, \code{markingSheetFocus}) check access themselves rather than relying on the page.
   \item Nobody can remove themselves, and nobody can be demoted from staff to student (above). Adding someone already in the course with a blank section keeps their section (a blank never wipes it), and says they're already there.
   \item \textbf{Archived courses are read-only.} Mutations pass \code{{ write: true }} to \code{assertCourseRole} / \code{assertStaff} / \code{assertAssignmentRole}, or call \code{assertCourseWritable}. Only restoring the course is allowed.
@@ -285,7 +286,7 @@ platform accounts see no course at all.
   \toprule
   \thead{Action} & \thead{Instructor} & \thead{TA} & \thead{Student} & \thead{Admin}\\
   \midrule
-  Open the course's pages, roster, slots, marks and requests & yes & yes & own view & read\\
+  Open the course's pages, roster, slots, marks and requests & yes & yes & own view & --\\
   Book, reschedule, cancel; join the waitlist; ask a question & -- & -- & own & --\\
   Course details and archiving & yes & without instructor & -- & console\\
   Add or remove students & yes & yes & -- & --\\
@@ -296,7 +297,7 @@ platform accounts see no course at all.
   Mark attendance, place or cancel students' bookings, grant exceptions & yes & yes & -- & --\\
   Mark and submit evaluations & yes & yes & -- & --\\
   Review, finalize and unlock marks & yes & unlock without instructor & -- & --\\
-  Withdraw held marks before release & -- & own & -- & console\\
+  Withdraw held marks before release & -- & own & -- & --\\
   Read private notes on marks & all & own & -- & --\\
   Answer students' requests & yes & yes & -- & --\\
   \bottomrule
