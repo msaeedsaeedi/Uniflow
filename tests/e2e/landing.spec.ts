@@ -25,7 +25,7 @@ test("a signed-out visitor reads the landing page and reaches sign-in", async ({
 
   await page.locator("[data-own-cta]").getByRole("link", { name: /Sign in/ }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByText("No account yet?")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Didn't get your invite?" })).toBeVisible();
 });
 
 test("on a phone nothing scrolls sideways, and the Sign in bar steps aside for the final call to action", async ({ browser }) => {

@@ -38,6 +38,14 @@ export async function forgotPasswordAction(_: ActionState, fd: FormData): Promis
   });
 }
 
+/** "Didn't get your invite?": a new invite (or a reset link for an active account), same limits and wording as a reset. */
+export async function resendInviteAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    await requestPasswordReset(str(fd, "email"), { ip: clientIp(await headers()), purpose: "invite" });
+    return "If that email has an account, we've sent it a new link. Check your spam folder too.";
+  });
+}
+
 export async function resetPasswordAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const result = await run(async () => {
     if (fd.get("password") !== fd.get("confirm")) throw new DomainError("Passwords don't match.", "INVALID", "confirm");

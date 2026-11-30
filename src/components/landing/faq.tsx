@@ -20,10 +20,10 @@ const FIRST: Item[] = [
     a: (
       <>
         Check your spam folder first. Then use{" "}
-        <Link href="/forgot-password" className="lp-link">
-          Forgot password
+        <Link href="/resend-invite" className="lp-link">
+          Didn&apos;t get your invite?
         </Link>{" "}
-        on the sign-in page with the email your staff used: if you haven&apos;t activated your account yet, it sends you a fresh invite. Still nothing?
+        on the sign-in page with the email your staff used, and you get a fresh invite. Still nothing?
         Ask your TA, or email {mail("Invite problem")}.
       </>
     ),

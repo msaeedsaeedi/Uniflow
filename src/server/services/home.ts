@@ -1,3 +1,4 @@
+import { gettingStarted } from "@/domain/getting-started";
 import { fmt } from "@/lib/time";
 import { db } from "@/server/db";
 import type { Actor } from "./access";
@@ -234,3 +235,29 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
 const groupByAssignment = <T extends { assignment: { id: string } }>(items: T[]) => groupBy(items, (i) => i.assignment.id);
 
 export type Home = Awaited<ReturnType<typeof getHome>>;
+
+/**
+ * The get-started checklist for staff (#208): what exists in their active
+ * courses as TA or instructor. Null once every step is done, and for anyone
+ * who isn't staff and can't create a course (students).
+ */
+export async function getGettingStarted(actor: Actor, opts: { canCreateCourse: boolean }) {
+  const courses = await db.course.findMany({
+    where: { archived: false, enrollments: { some: { userId: actor.id, role: { in: ["TA", "INSTRUCTOR"] } } } },
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (courses.length === 0 && !opts.canCreateCourse) return null;
+  const ids = courses.map((c) => c.id);
+  const [assignment, slots, students] = await Promise.all([
+    db.assignment.findFirst({ where: { courseId: { in: ids } }, select: { id: true, courseId: true }, orderBy: { createdAt: "asc" } }),
+    db.slot.count({ where: { status: "PUBLISHED", assignment: { courseId: { in: ids } } } }),
+    db.enrollment.count({ where: { courseId: { in: ids }, role: "STUDENT" } }),
+  ]);
+  return gettingStarted({
+    courseId: assignment?.courseId ?? courses[0]?.id ?? null,
+    assignmentId: assignment?.id ?? null,
+    hasPublishedSlots: slots > 0,
+    hasStudents: students > 0,
+  });
+}

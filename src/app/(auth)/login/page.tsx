@@ -8,12 +8,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getCurrentUser } from "@/server/auth/session";
+import { SUPPORT_EMAIL, supportMailto } from "@/lib/site";
 
 export const metadata = { title: "Sign in" };
 
 /**
- * Two fields and one big action. The only other choice, "Forgot password?", is a full-width
- * target right under it; how accounts work sits behind "No account yet?".
+ * Two fields and one big action, with "Forgot password?" right under it. Below the card,
+ * for people who don't have a password yet: how accounts work, "Didn't get your invite?",
+ * and how staff can start using Uniflow (#208).
  */
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getCurrentUser()) redirect("/dashboard");
@@ -43,15 +45,22 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </Link>
         </CardContent>
       </Card>
-      <details className="group mt-4 text-center text-[13px] text-[var(--text-3)]">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-2 text-[var(--text-2)] hover:text-[var(--text)]">
-          No account yet?
-        </summary>
-        <p className="mx-auto max-w-[340px] leading-relaxed">
-          Uniflow is invite-only: your course staff add you and you get an email to set a password. Invite expired? Use Forgot password to get a new
-          one.
+      <div className="mx-auto mt-5 max-w-[360px] space-y-2 text-center text-[13px] leading-relaxed text-[var(--text-3)]">
+        <p>
+          <span className="font-medium text-[var(--text-2)]">New here?</span> Uniflow is invite-only. Your TA or instructor adds you to their course,
+          and you get an email from Uniflow to set your password.
         </p>
-      </details>
+        <Link href="/resend-invite" className="inline-flex min-h-11 items-center px-2 text-sm text-[var(--text-2)] underline underline-offset-2 hover:text-[var(--text)]">
+          Didn&apos;t get your invite?
+        </Link>
+        <p>
+          Teaching a course and want to use Uniflow?{" "}
+          <a href={supportMailto("Using Uniflow for my course")} className="text-[var(--text-2)] underline underline-offset-2">
+            Email {SUPPORT_EMAIL}
+          </a>
+          .
+        </p>
+      </div>
     </>
   );
 }
