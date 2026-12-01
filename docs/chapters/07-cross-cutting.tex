@@ -40,16 +40,26 @@ the next message says what changed.
 Pages stay current without websockets or server-sent events: API Gateway's HTTP API ends a
 request after 30 seconds, and at this scale polling costs cents (\cref{ch:cost}).
 \begin{itemize}
-  \item \code{<LiveBell>} (\src{src/components/live-bell.tsx}) checks
+  \item \code{<UnreadCount>} (\src{src/components/shell/unread.tsx}), the count beside
+    \ui{Notifications} in the sidebar and the phone's bottom bar, checks
     \route{/api/notifications/unread} every 30 seconds while the tab is visible, straight away
     when the tab regains focus, and when a push arrives (the service worker posts
-    \code{uniflow:push} to open tabs; for one release the bell also accepts \code{slotty:push} from workers installed before the rename). Only the badge changes, except on \route{/notifications},
+    \code{uniflow:push} to open tabs; for one release it also accepts \code{slotty:push} from workers installed before the rename). One poller serves every place the count is shown. Only the count changes, except on \route{/notifications},
     \route{/dashboard} and \route{/bookings}, which reload their data when the count goes up.
     A 401 stops the polling.
   \item \code{<LiveRefresh>} reloads a whole page's data every 30 seconds on demo day
     (\route{/today}), and \code{<Countdown>} ticks locally and reloads once its target passes.
 \end{itemize}
 Both use \code{router.refresh()}, which keeps scroll position and form input.
+
+\section{Appearance and colour}\label{sec:appearance}
+The colour scheme is a device preference, not account data: a cookie, \code{uniflow-scheme}
+(\code{system}, \code{light} or \code{dark}; anything else means \code{system}, \code{parseScheme} in
+\src{src/lib/scheme.ts}), set by \code{setSchemeAction} from Account and read by the app layout,
+which renders a hidden \code{data-scheme} marker. No script runs before paint, so the page is
+right from the first byte and the strict CSP planned in \#41 needs no exception. Saved offline
+pages keep the scheme they were saved with until the next sync. Colours in code come from
+semantic tokens only; a lint rule rejects raw palette classes (\cref{sec:design-system}, UI-1).
 
 \section{Access control}
 Every service operation receives an \code{Actor} and checks it before reading or writing
