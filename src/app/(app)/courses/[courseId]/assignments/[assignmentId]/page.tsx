@@ -190,7 +190,7 @@ export default async function StudentAssignmentPage({ params, searchParams }: Pa
               {booking.slot.venue ? [booking.slot.venue.name, booking.slot.venue.location].filter(Boolean).join(", ") : "Venue to be announced"}
             </p>
             {booking.slot.venue?.meetingUrl && (
-              <a href={booking.slot.venue.meetingUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary underline">
+              <a href={booking.slot.venue.meetingUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary-text underline">
                 <ExternalLink className="size-4" /> Join online meeting
               </a>
             )}
@@ -422,7 +422,7 @@ function FilterChips({
       key={value ?? "all"}
       href={href(value)}
       aria-current={current === value ? "true" : undefined}
-      className={`rounded-full border px-2.5 py-0.5 ${current === value ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:text-foreground"}`}
+      className={`rounded-full border px-2.5 py-0.5 ${current === value ? "border-primary-text bg-primary/10 font-medium" : "text-muted-foreground hover:text-foreground"}`}
     >
       {text}
     </Link>

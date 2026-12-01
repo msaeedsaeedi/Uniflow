@@ -1307,7 +1307,7 @@ function attendanceLabel(status: RowState["bookingStatus"], phase: "past" | "liv
   if (status === "COMPLETED") return <span className="text-emerald-700 dark:text-emerald-400">Present</span>;
   if (status === "NO_SHOW") return <span className="text-muted-foreground">No-show</span>;
   if (phase === "past") return <span className="text-red-700 dark:text-red-400">Missing</span>;
-  if (phase === "live") return <span className="font-medium text-primary">Now</span>;
+  if (phase === "live") return <span className="font-medium text-primary-text">Now</span>;
   return <span className="text-muted-foreground">Booked</span>;
 }
 

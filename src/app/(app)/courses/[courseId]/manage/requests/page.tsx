@@ -79,7 +79,7 @@ export default async function RequestsPage({ params, searchParams }: PageProps<"
                     <span className="font-medium">{r.resolvedBy?.name ?? "Staff"}:</span> {r.response}
                   </p>
                 )}
-                <Link className="inline-block text-primary underline" href={`/courses/${courseId}/manage/assignments/${r.assignment.id}/evaluate/${r.student.id}?returnTo=${encodeURIComponent(base)}`}>
+                <Link className="inline-block text-primary-text underline" href={`/courses/${courseId}/manage/assignments/${r.assignment.id}/evaluate/${r.student.id}?returnTo=${encodeURIComponent(base)}`}>
                   {r.kind === "MARK_QUERY" ? "Open marks" : "Open booking & exceptions"}
                 </Link>
                 {!closed && (

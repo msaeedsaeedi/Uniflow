@@ -173,7 +173,7 @@ export function AvailabilityPlanner({ courseId, assignmentId, timezone, timezone
                 aria-label={`${d.weekday} ${d.date}${d.past ? ", over" : detail.length ? `, ${detail.join("; ")}` : ", free"}`}
                 className={cn(
                   "flex flex-col items-center rounded-lg border px-1 py-1 text-xs transition-colors disabled:opacity-40",
-                  on ? "border-primary bg-primary text-primary-foreground" : "enabled:hover:bg-muted",
+                  on ? "border-primary-text bg-primary text-primary-foreground" : "enabled:hover:bg-muted",
                 )}
               >
                 <span className="font-medium">{d.weekday}</span>

@@ -20,12 +20,12 @@ export function CourseNav({ base, items }: { base: string; items: Item[] }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1.5 whitespace-nowrap px-3 py-2 text-muted-foreground hover:text-foreground",
-              active && "font-medium text-foreground shadow-[inset_0_-2px_0_0_var(--color-primary)]",
+              "flex items-center gap-1.5 whitespace-nowrap px-3 py-2 text-muted-foreground transition-colors duration-(--dur-1) hover:text-foreground",
+              active && "font-medium text-foreground shadow-[inset_0_-2px_0_0_var(--focus)]",
             )}
           >
             {item.label}
-            {item.badge ? <span className="rounded-full bg-amber-500 px-1.5 text-xs text-white">{item.badge}</span> : null}
+            {item.badge ? <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] leading-4 text-primary-foreground">{item.badge}</span> : null}
           </Link>
         );
       })}

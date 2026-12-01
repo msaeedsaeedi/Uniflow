@@ -1,7 +1,6 @@
 import "../landing/landing.css";
 import "./public.css";
 import Link from "next/link";
-import { mono, sans } from "../landing/fonts";
 import { HeroShader } from "../landing/hero-shader";
 import { MotionFlag } from "../landing/motion";
 import { SiteFooter } from "../landing/site-footer";
@@ -14,7 +13,7 @@ import { Wordmark } from "../landing/wordmark";
  */
 export function PublicShell({ children }: { children: React.ReactNode }) {
   return (
-    <div data-theme="uniflow-landing" data-public className={`${sans.variable} ${mono.variable} flex flex-1 flex-col`}>
+    <div data-theme="uniflow-landing" data-public className="flex flex-1 flex-col">
       <MotionFlag />
       {/* The hero's light: the same warm haze as the landing page, under the header and the page. */}
       <div className="lp-hero relative isolate flex flex-1 flex-col overflow-hidden">

@@ -55,7 +55,7 @@ export default async function BookingsPage() {
                       {b.slot.venue ? [b.slot.venue.name, b.slot.venue.location].filter(Boolean).join(", ") : "TBA"}
                       <div className="text-xs text-muted-foreground">with {b.slot.ta.name}</div>
                       {(state?.kind === "BOOKED" || state?.kind === "IN_PROGRESS") && b.slot.venue?.meetingUrl && (
-                        <a href={b.slot.venue.meetingUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline">
+                        <a href={b.slot.venue.meetingUrl} target="_blank" rel="noreferrer" className="text-xs text-primary-text underline">
                           Join online
                         </a>
                       )}

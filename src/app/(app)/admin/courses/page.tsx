@@ -99,7 +99,7 @@ export default async function AdminCoursesPage({ searchParams }: PageProps<"/adm
                   <div className="flex flex-wrap items-start gap-2 border-t pt-3">
                     {!c.archived && (
                       <details className="group flex-1" open={noStaff || undefined}>
-                        <summary className="cursor-pointer text-sm font-medium text-primary">{noStaff ? "Assign staff" : "Add staff member"}</summary>
+                        <summary className="cursor-pointer text-sm font-medium text-primary-text">{noStaff ? "Assign staff" : "Add staff member"}</summary>
                         <ActionForm action={assignStaffAction} resetOnSuccess className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
                           <input type="hidden" name="courseId" value={c.id} />
                           <Input name="email" type="email" required placeholder="Email" aria-label={`Staff email for ${c.code}`} />
@@ -114,7 +114,7 @@ export default async function AdminCoursesPage({ searchParams }: PageProps<"/adm
                     )}
                     {!c.archived && !noStaff && (
                       <details className="group flex-1">
-                        <summary className="cursor-pointer text-sm font-medium text-primary">Remove staff member</summary>
+                        <summary className="cursor-pointer text-sm font-medium text-primary-text">Remove staff member</summary>
                         <ul className="mt-2 space-y-1">
                           {[...c.instructors.map((u) => ({ ...u, role: "instructor" })), ...c.tas.map((u) => ({ ...u, role: "TA" }))].map((u) => (
                             <li key={u.id} className="flex items-center gap-2">

@@ -200,11 +200,11 @@ export function StudentsTable({
                   <td className="p-2 text-right tabular-nums">{r.total !== null ? `${r.total}/${maxMarks}` : "—"}</td>
                   <td className="p-2 text-right">
                     {locked || r.bookingStatus === "NO_SHOW" ? (
-                      <Link href={`${detailsHref}/${r.id}`} className="text-sm font-medium text-primary hover:underline">
+                      <Link href={`${detailsHref}/${r.id}`} className="text-sm font-medium text-primary-text hover:underline">
                         View
                       </Link>
                     ) : (
-                      <Link href={markLink(r)} className="text-sm font-medium text-primary hover:underline">
+                      <Link href={markLink(r)} className="text-sm font-medium text-primary-text hover:underline">
                         Mark
                       </Link>
                     )}

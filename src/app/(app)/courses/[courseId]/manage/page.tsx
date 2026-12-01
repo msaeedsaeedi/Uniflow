@@ -62,7 +62,7 @@ export default async function ManageCoursePage({ params }: PageProps<"/courses/[
 
             return (
               <Link key={a.id} href={`/courses/${courseId}/manage/assignments/${a.id}`} className="group">
-                <Card className="h-full gap-3 p-4 transition-colors group-hover:border-primary/40">
+                <Card className="h-full gap-3 p-4 transition-colors group-hover:border-primary-text/40">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold">{a.title}</p>
                     <BookingStageBadge stage={bookingStage(a.status, a.opensAt, now)} opensAt={a.opensAt} timezone={a.timezone} />

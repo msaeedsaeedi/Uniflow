@@ -36,7 +36,7 @@ export default async function DevMailPage({ searchParams }: PageProps<"/dev/mail
             <pre className="whitespace-pre-wrap break-words font-sans text-sm text-muted-foreground">
               {e.text.split(/(https?:\/\/\S+)/g).map((part, i) =>
                 /^https?:\/\//.test(part) ? (
-                  <a key={i} href={part} className="text-primary underline">
+                  <a key={i} href={part} className="text-primary-text underline">
                     {part}
                   </a>
                 ) : (

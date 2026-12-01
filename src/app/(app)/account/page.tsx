@@ -1,6 +1,6 @@
 import { CalendarSync, Video } from "lucide-react";
 import Link from "@/components/app-link";
-import { changePasswordAction, setEmailPreferencesAction, setShareUsageAction, setTimeFormatAction, signOutOthersAction, updateProfileAction } from "@/app/actions/account";
+import { changePasswordAction, setEmailPreferencesAction, setSchemeAction, setShareUsageAction, setTimeFormatAction, signOutOthersAction, updateProfileAction } from "@/app/actions/account";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
 import { PushToggle } from "@/components/pwa";
@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_TIMEZONE, fmtTime, SUPPORTED_TIMEZONES } from "@/lib/time";
 import { requireUser } from "@/server/auth/session";
+import { cookies } from "next/headers";
+import { parseScheme, SCHEME_COOKIE } from "@/lib/scheme";
 import { vapidPublicKey } from "@/server/push-config";
 import { getAccount } from "@/server/services/accounts";
 import { myRoleKinds } from "@/server/services/courses";
@@ -23,7 +25,8 @@ export const metadata = { title: "Account" };
  */
 export default async function AccountPage() {
   const user = await requireUser();
-  const [account, pushDevices, roles] = await Promise.all([getAccount(user), countPushDevices(user), myRoleKinds(user)]);
+  const [account, pushDevices, roles, jar] = await Promise.all([getAccount(user), countPushDevices(user), myRoleKinds(user), cookies()]);
+  const scheme = parseScheme(jar.get(SCHEME_COOKIE)?.value);
   const otherSessions = Math.max(0, account._count.sessions - 1);
   const student = !user.isAdmin && roles.student;
   const staff = !user.isAdmin && roles.staff;
@@ -66,6 +69,34 @@ export default async function AccountPage() {
               <label className="flex items-center gap-2">
                 <input type="radio" name="timeFormat" value="H24" defaultChecked={account.timeFormat === "H24"} /> 24-hour ({fmtTime(sample, DEFAULT_TIMEZONE, "24h")})
               </label>
+            </fieldset>
+            <SubmitButton variant="outline" size="sm">
+              Save
+            </SubmitButton>
+          </ActionForm>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+          <CardDescription>For this device.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ActionForm action={setSchemeAction} className="flex flex-wrap items-center gap-4 text-sm">
+            <fieldset className="flex flex-wrap gap-4">
+              <legend className="sr-only">Theme</legend>
+              {(
+                [
+                  ["system", "Match device"],
+                  ["light", "Light"],
+                  ["dark", "Dark"],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2">
+                  <input type="radio" name="scheme" value={value} defaultChecked={scheme === value} /> {label}
+                </label>
+              ))}
             </fieldset>
             <SubmitButton variant="outline" size="sm">
               Save

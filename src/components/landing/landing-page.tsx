@@ -1,5 +1,4 @@
 import "./landing.css";
-import { sans, mono } from "./fonts";
 import { Details } from "./details";
 import { Faq } from "./faq";
 import { FinalCta } from "./final-cta";
@@ -21,7 +20,7 @@ import { Trust } from "./trust";
  */
 export function LandingPage() {
   return (
-    <div data-theme="uniflow-landing" className={`${sans.variable} ${mono.variable} flex flex-1 flex-col`}>
+    <div data-theme="uniflow-landing" className="flex flex-1 flex-col">
       {/* Without JavaScript the stepper can't switch: show every step as a list instead. */}
       <noscript>
         <style>{`[data-theme="uniflow-landing"] .lp-tabs{display:none!important}[data-theme="uniflow-landing"] .lp-step-panel{display:grid!important}[data-theme="uniflow-landing"] .lp-step-panel+.lp-step-panel{margin-top:48px}`}</style>
