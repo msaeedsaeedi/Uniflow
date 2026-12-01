@@ -78,3 +78,10 @@ export async function createPublishedAssignment(page: Page, courseId: string, ti
   await expect(page.getByText("Booking is open — students have been notified.")).toBeVisible();
   return page.url().split("/").pop()!;
 }
+
+/** Sign out from the account menu (desktop sidebar) or the More sheet (phones). */
+export async function signOut(page: Page) {
+  const menu = page.getByRole("button", { name: "Account menu" });
+  await ((await menu.isVisible()) ? menu : page.getByRole("button", { name: "More" })).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+}

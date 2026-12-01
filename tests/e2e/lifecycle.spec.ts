@@ -41,7 +41,7 @@ test("TA runs the whole loop alone: roster → slots → booking → marking →
   await expect(student).toHaveURL(/\/dashboard/);
 
   // Student books, then reschedules.
-  await student.getByRole("link", { name: /SOLO101 Title/ }).click();
+  await student.getByRole("main").getByRole("link", { name: /SOLO101 Title/ }).click();
   await student.getByRole("link", { name: /Sprint demo/ }).click();
   await student.getByRole("button", { name: "Book" }).first().click();
   await expect(student.getByText("Your demo", { exact: true })).toBeVisible();
@@ -141,7 +141,7 @@ test("with an instructor, TA submissions wait for review and the instructor fina
 
   // The student's bell picks up the release without a reload (it checks when the tab regains focus).
   const bell = student.getByRole("link", { name: /^Notifications \(\d+ unread\)$/ });
-  const before = Number(/\((\d+) unread\)/.exec((await bell.getAttribute("aria-label")) ?? "")?.[1]);
+  const before = Number(/\((\d+) unread\)/.exec((await bell.textContent()) ?? "")?.[1]);
   await student.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(student.getByRole("link", { name: `Notifications (${before + 1} unread)` })).toBeVisible();
 

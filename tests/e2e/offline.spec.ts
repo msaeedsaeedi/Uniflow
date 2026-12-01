@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
-import { createCourse, createPublishedAssignment, importRoster, login, open } from "./helpers";
+import { createCourse, createPublishedAssignment, importRoster, login, open, signOut } from "./helpers";
 
 /** Wait until the service worker controls the page (it claims clients on activate). */
 async function controlled(page: Page) {
@@ -201,7 +201,7 @@ test("saved pages and drafts don't outlive the account: sign-out, and another ac
   await open(sam, "/bookings");
   expect(await pageCacheCount(sam)).toBeGreaterThan(0);
   await sam.evaluate(() => new Promise((r) => { const q = indexedDB.open("uniflow-drafts", 1); q.onupgradeneeded = () => q.result.createObjectStore("drafts", { keyPath: "key" }); q.onsuccess = () => { q.result.close(); r(null); }; }));
-  await sam.getByRole("button", { name: "Sign out" }).click();
+  await signOut(sam);
   await expect(sam).toHaveURL(/\/login/);
   expect(await pageCacheCount(sam)).toBe(0);
   expect(await sam.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).not.toContain("uniflow-drafts");
@@ -471,7 +471,7 @@ test("offline, an address whose query changes the page is never served today's c
   const otherDay = ta.locator('main a[href*="day="]').first();
   await expect(otherDay).toHaveAttribute("data-offline", "unavailable");
   await otherDay.click({ force: true });
-  await expect(ta.getByText("Not available offline").first()).toBeVisible();
+  await expect(ta.getByText("Not available offline").filter({ visible: true }).first()).toBeVisible();
   expect(new URL(ta.url()).search).toBe("");
   // Opened by address, it's the offline page, not today's copy under another day's address.
   await ta.goto("/today?day=2030-01-07");
