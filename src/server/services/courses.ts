@@ -70,6 +70,19 @@ export async function listMyCourses(actor: Actor) {
   return enrollments.map((e) => ({ ...e.course, role: e.role, studentCount: e.course._count.enrollments }));
 }
 
+/**
+ * The user's active courses for the app's navigation: code, title and whether they teach it.
+ * Runs on every signed-in page, so it reads only those columns (no counts, no archived courses).
+ */
+export async function listNavCourses(actor: Actor) {
+  const enrollments = await db.enrollment.findMany({
+    where: { userId: actor.id, course: { archived: false } },
+    select: { role: true, course: { select: { id: true, code: true, title: true } } },
+    orderBy: { course: { createdAt: "desc" } },
+  });
+  return enrollments.map((e) => ({ ...e.course, staff: e.role !== "STUDENT" }));
+}
+
 /** Which kinds of course roles the user holds, for navigation (admin rights don't count). */
 export async function myRoleKinds(actor: Actor) {
   const roles = await db.enrollment.findMany({ where: { userId: actor.id, course: { archived: false } }, select: { role: true }, distinct: ["role"] });
