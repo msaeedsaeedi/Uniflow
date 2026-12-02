@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
 
 /**
- * The bell badge's count, polled by `<LiveBell>` while the tab is visible. One indexed count
+ * The bell badge's count, polled by `<UnreadCount>` (src/components/shell/unread.tsx) while the tab is visible. One indexed count
  * of the caller's own unread items that need them; signed-out callers get 401 and stop polling.
  */
 export async function GET() {

@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { draftsOf } from "@/lib/draft-store";
 import { syncAllDrafts } from "@/lib/draft-sync";
 
-export function SignOutButton({ owner }: { owner: string }) {
+/** `row`: a full-width menu row with the label (the account menu, the phone's More sheet). */
+export function SignOutButton({ owner, layout = "icon" }: { owner: string; layout?: "icon" | "row" }) {
   const form = useRef<HTMLFormElement>(null);
   const confirmed = useRef(false);
   const [checking, setChecking] = useState(false);
@@ -40,9 +41,20 @@ export function SignOutButton({ owner }: { owner: string }) {
         else signOut();
       }}
     >
-      <Button type="submit" variant="ghost" size="icon" aria-label="Sign out" disabled={checking}>
-        {checking ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <LogOut />}
-      </Button>
+      {layout === "row" ? (
+        <button
+          type="submit"
+          disabled={checking}
+          className="flex h-control w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground hover:bg-surface-2 disabled:cursor-progress"
+        >
+          {checking ? <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" /> : <LogOut aria-hidden className="size-4 text-muted-foreground" />}
+          Sign out
+        </button>
+      ) : (
+        <Button type="submit" variant="ghost" size="icon" aria-label="Sign out" disabled={checking}>
+          {checking ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <LogOut />}
+        </Button>
+      )}
       <Dialog open={left > 0} onOpenChange={(open) => !open && setLeft(0)}>
         <DialogContent>
           <DialogHeader>

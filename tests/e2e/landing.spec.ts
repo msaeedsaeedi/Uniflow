@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, open } from "./helpers";
+import { login, open, signOut } from "./helpers";
 
 test("a signed-out visitor reads the landing page and reaches sign-in", async ({ page }) => {
   await open(page, "/");
@@ -100,7 +100,7 @@ test("the session cookie is __Host-, Secure and HttpOnly, older cookies still wo
     await open(page, "/dashboard");
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/(login)?$/);
     expect((await legacy.cookies()).some((c) => c.name.endsWith("_session"))).toBe(false);
 

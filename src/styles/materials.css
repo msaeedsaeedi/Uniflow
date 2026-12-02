@@ -1,0 +1,342 @@
+/*
+ * Uniflow materials (docs ch. 5, "Design system"): the landing page's surfaces as Tailwind
+ * utilities, so every component is lit the same way in both schemes. Colours come from
+ * tokens.css; only geometry lives here.
+ *
+ * The rules, taken from the landing (landing.css):
+ *   - Light comes from above: a highlight on the top edge, a darker bottom edge.
+ *   - Hover changes light, never position. A press sinks in (inner shadow, 97 % scale).
+ *   - Panels sit on the canvas with a hairline ring and a long soft shadow.
+ *   - Fields are recessed into the surface; the focus edge is thin amber with a faint glow.
+ *   - Amber, glow and sheen belong to the one primary action on a view.
+ *   - Under reduced motion nothing moves; the light still changes.
+ */
+
+/* ── Keys (buttons) ── */
+
+/* The one primary action: amber key, lit from above, pressed in on click, a sheen on hover. */
+@utility material-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -1.5px 0 var(--amber-edge),
+    0 1px 0 var(--amber-ground),
+    0 4px 14px -6px var(--amber-glow);
+
+  &:hover {
+    background-color: var(--amber-hover);
+  }
+  &:active {
+    background-color: var(--amber-press);
+    box-shadow:
+      inset 0 2px 4px rgb(122 70 0 / 0.45),
+      inset 0 -1px 0 rgb(255 255 255 / 0.2),
+      0 0 0 transparent,
+      0 2px 8px -6px var(--amber-glow);
+  }
+  /* The sheen: a band of light that crosses once per hover (needs `relative isolate overflow-hidden`). */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.45) 50%, transparent 62%);
+    transform: translateX(-130%);
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:hover::after {
+      transform: translateX(130%);
+      transition: transform 650ms var(--ease-out);
+    }
+  }
+}
+
+/* Every other key: a dark (or paper) key with a hairline edge, lit from above. */
+@utility material-key {
+  border-color: var(--border-strong);
+  background-image: linear-gradient(to bottom, var(--key-top), var(--key-bottom));
+  color: var(--foreground);
+  box-shadow:
+    inset 0 1px 0 var(--hl-strong),
+    0 1px 2px var(--ring-shade);
+
+  &:hover {
+    border-color: var(--input);
+    background-image: linear-gradient(to bottom, var(--key-top-hover), var(--key-bottom-hover));
+  }
+  &:active,
+  &[aria-expanded="true"] {
+    box-shadow: inset 0 2px 4px var(--press);
+  }
+}
+
+/* ── Surfaces ── */
+
+/* A card: a panel on the canvas. */
+@utility material-panel {
+  background-color: var(--card);
+  background-image: linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+  box-shadow:
+    inset 0 1px 0 var(--hl),
+    0 0 0 1px var(--border),
+    0 10px 24px -20px var(--drop);
+}
+
+/* The board: the raised panel for the thing a screen is about (the next demo, a slot list). */
+@utility material-board {
+  background-color: var(--card);
+  background-image: linear-gradient(to bottom, var(--board-top), var(--board-bottom) 40%);
+  box-shadow:
+    inset 0 1px 0 var(--hl-strong),
+    0 0 0 1px var(--border),
+    0 20px 40px -30px var(--drop);
+}
+
+/* Set into the surface: quiet groups inside a card, empty states. */
+@utility material-inset {
+  background-color: var(--strip);
+  box-shadow:
+    inset 0 1px 2px var(--recess),
+    0 1px 0 var(--hl);
+}
+
+/* A field: recessed, with a thin amber focus edge and a faint glow (not a thick ring). */
+@utility material-field {
+  border-color: var(--input);
+  background-image: linear-gradient(to bottom, var(--field-top), var(--field-bottom));
+  box-shadow:
+    inset 0 1px 2px var(--recess),
+    0 1px 0 var(--hl);
+
+  &:hover {
+    border-color: color-mix(in oklab, var(--input), var(--foreground) 30%);
+  }
+  /* The amber edge and glow replace the global outline on fields. */
+  &:focus-visible,
+  &[data-state="open"] {
+    outline: none;
+    border-color: var(--focus);
+    box-shadow:
+      inset 0 1px 2px var(--recess),
+      0 0 0 3px color-mix(in oklab, var(--focus) 18%, transparent);
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+  &[aria-invalid="true"]:focus-visible {
+    box-shadow:
+      inset 0 1px 2px var(--recess),
+      0 0 0 3px color-mix(in oklab, var(--destructive) 18%, transparent);
+  }
+}
+
+/* ── Canvas and light ── */
+
+/* The canvas: the page behind the panels. */
+@utility material-canvas {
+  background-color: var(--background);
+}
+
+/*
+ * Film grain, as on the landing page: one faint layer over everything (canvas, panels and keys
+ * alike), so surfaces read as one material instead of flat plastic. Grain only on the canvas
+ * made the panels look pasted on. A fixed, static layer: no repaint on scroll, no hit testing.
+ * Strength is one token (--grain).
+ */
+@utility material-grain {
+  &::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: var(--grain);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+  }
+}
+
+/* The hero's warm light from above, frozen (the landing's shader without the GPU cost). */
+@utility material-haze {
+  background-image: radial-gradient(60% 55% at 50% -8%, var(--haze), transparent 70%);
+}
+
+/* ── Board type ── */
+
+/* Board voice: times, rooms, codes, statuses. Condensed mono caps with a little air. */
+@utility mono-caps {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Headings and keys: Mona Sans a touch wide, like the landing's buttons and board titles. */
+@utility type-key {
+  font-stretch: 106%;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+/* ── Split-flap cell: two halves, a seam, a little bevel (only for times and statuses) ── */
+
+@utility flap-cell {
+  position: relative;
+  display: inline-grid;
+  width: 1.14em;
+  height: 1.55em;
+  place-items: center;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, var(--flap-top) 0 50%, var(--flap-bottom) 50% 100%);
+  box-shadow:
+    inset 0 1px 0 var(--hl-strong),
+    inset 0 -1px 0 var(--recess),
+    0 1px 1px var(--ring-shade),
+    0 0 0 1px var(--border);
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-weight: 500;
+  line-height: 1;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: calc(50% - 0.5px);
+    height: 1px;
+    background: var(--flap-seam);
+    box-shadow: 0 1px 0 var(--hl);
+  }
+}
+
+/*
+ * ── Micro-interactions ──
+ * Short, light and only where they explain something: a menu opening from where it was asked for, a flap settling, an arrow pointing where a key goes. All transform and
+ * opacity (no layout, so no CLS and nothing for the main thread to lay out), all under
+ * 200 ms, and all off under reduced motion.
+ */
+
+/*
+ * A menu or sheet opening (native popovers): fades and lifts in, and back out, with
+ * @starting-style and allow-discrete so the closing state animates too. `data-from="bottom"`
+ * slides a sheet up from the edge.
+ */
+@utility motion-pop {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity var(--dur-2) var(--ease-out),
+      transform var(--dur-2) var(--ease-out),
+      overlay var(--dur-2) allow-discrete,
+      display var(--dur-2) allow-discrete;
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+    &:popover-open {
+      opacity: 1;
+      transform: none;
+    }
+    @starting-style {
+      &:popover-open {
+        opacity: 0;
+        transform: translateY(4px) scale(0.98);
+      }
+    }
+    &[data-from="bottom"] {
+      transform: translateY(100%);
+    }
+    &[data-from="bottom"]:popover-open {
+      transform: none;
+    }
+    @starting-style {
+      &[data-from="bottom"]:popover-open {
+        transform: translateY(100%);
+      }
+    }
+  }
+}
+
+/* Flap cells settle into place once, left to right, when the board first renders. */
+@utility motion-settle {
+  @media (prefers-reduced-motion: no-preference) {
+    & > [aria-hidden] {
+      animation: uf-settle 260ms var(--ease-out) both;
+    }
+    & > [aria-hidden]:nth-child(3) { animation-delay: 30ms; }
+    & > [aria-hidden]:nth-child(4) { animation-delay: 60ms; }
+    & > [aria-hidden]:nth-child(5) { animation-delay: 90ms; }
+    & > [aria-hidden]:nth-child(6) { animation-delay: 120ms; }
+    & > [aria-hidden]:nth-child(7) { animation-delay: 150ms; }
+    & > [aria-hidden]:nth-child(n + 8) { animation-delay: 180ms; }
+  }
+}
+
+/*
+ * A sticky bar over scrolling content: frosted always, so nothing reads through it, and its edge
+ * appears once the page scrolls (a scroll-driven animation: no script, no scroll listener).
+ * Browsers without scroll timelines keep the bar's own border.
+ */
+@keyframes uf-edge {
+  to {
+    border-bottom-color: var(--border);
+  }
+}
+
+@utility motion-scroll-edge {
+  @supports (animation-timeline: scroll()) {
+    animation: uf-edge linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 24px;
+  }
+}
+
+/*
+ * A link whose page is on its way (`useLinkStatus`, rendered by every AppLink as a hidden
+ * `data-link-pending` marker): after 120 ms, so quick navigations never flicker, a band of light
+ * sweeps across it until the page arrives (under reduced motion it just dims). Nothing changes
+ * size, so there's no layout shift. Primary keys reuse their own sheen.
+ */
+@keyframes uf-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@layer components {
+  a:has(> [data-link-pending="true"]) {
+    cursor: progress;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    a:has(> [data-link-pending="true"]) {
+      opacity: 0.7;
+      transition: opacity 0ms 120ms;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    a:not([data-variant="primary"], [data-variant="default"]):has(> [data-link-pending="true"]) {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+    }
+    a:not([data-variant="primary"], [data-variant="default"]):has(> [data-link-pending="true"])::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 30%, color-mix(in oklab, var(--foreground) 9%, transparent) 50%, transparent 70%);
+      animation: uf-sweep 1s var(--ease-out) 120ms infinite both;
+    }
+    a:is([data-variant="primary"], [data-variant="default"]):has(> [data-link-pending="true"])::after {
+      animation: uf-sweep 900ms var(--ease-out) 120ms infinite both;
+    }
+  }
+}

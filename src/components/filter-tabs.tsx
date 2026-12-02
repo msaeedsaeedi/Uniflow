@@ -22,7 +22,7 @@ export function FilterTabs({
           aria-current={current === value ? "page" : undefined}
           className={cn(
             "rounded-full border px-3 py-1",
-            current === value ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:text-foreground",
+            current === value ? "border-primary-text bg-primary/10 font-medium" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {text}

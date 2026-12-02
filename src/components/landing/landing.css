@@ -10,21 +10,22 @@
 
 @layer components {
   [data-theme="uniflow-landing"] {
-    --board: #0d0d0c;
-    --panel: #161614;
-    --panel-2: #1f1e1b;
-    --line: #2a2925;
-    --line-strong: #3a3833;
-    --text: #f1eee6; /* 16.8:1 on board, 14.4:1 on panel-2 */
-    --text-2: #b5b0a4; /* 9.0:1 on board, 7.7:1 on panel-2 */
-    --text-3: #8d8876; /* was #86816F: 4.27:1 on panel-2; now 4.70:1 (5.10 panel, 5.48 board) */
-    --amber: #ffb224; /* act now: the one primary action */
-    --amber-ink: #1a1200; /* 10.3:1 on amber */
-    --go: #3dd68c; /* booked, confirmed, released: 8.9:1 on panel-2 */
-    --stop: #ff5c4d; /* full, locked, conflict: 5.5:1 on panel-2 */
+    /* The board's colours come from the shared primitives (src/styles/tokens.css, contrast noted there). */
+    --board: var(--p-board);
+    --panel: var(--p-panel);
+    --panel-2: var(--p-panel-2);
+    --line: var(--p-line);
+    --line-strong: var(--p-line-strong);
+    --text: var(--p-text);
+    --text-2: var(--p-text-2);
+    --text-3: var(--p-text-3);
+    --amber: var(--p-amber); /* act now: the one primary action */
+    --amber-ink: var(--p-amber-ink);
+    --go: var(--p-go); /* booked, confirmed, released */
+    --stop: var(--p-stop); /* full, locked, conflict */
 
-    --lp-sans: var(--lp-font-sans), ui-sans-serif, system-ui, sans-serif;
-    --lp-mono: var(--lp-font-mono), ui-monospace, monospace;
+    --lp-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+    --lp-mono: var(--font-martian), ui-monospace, monospace;
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
     position: relative;

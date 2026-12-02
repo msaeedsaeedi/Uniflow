@@ -1,12 +1,13 @@
 import Link from "@/components/app-link";
 import { courseFallbacks } from "@/lib/offline-urls";
-import { CalendarClock, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ExternalLink, MapPin, PenLine } from "lucide-react";
+import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ExternalLink, MapPin, PenLine } from "lucide-react";
 import { markAttendanceAction } from "@/app/actions/bookings";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Countdown, LiveRefresh } from "@/components/live";
 import { EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardMeta } from "@/components/ui/card";
+import { Flap } from "@/components/ui/flap";
 import type { Phase } from "@/domain/demo-day";
 import { fmt, fmtTime, fmtTimeRange } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -182,46 +183,63 @@ export function DemoDayView({ data, now, basePath, scopeToggle }: ViewProps) {
 
 /** Dashboard card for staff: today at a glance, one tap into the demo day. */
 export function DemoDaySummary({ data, now }: { data: DemoDay; now: Date }) {
-  const { stats } = data.timeline;
+  const { stats, focus } = data.timeline;
   const iso = now.toISOString();
-  const who = (slot: DemoDaySlot) => `${slot.bookings.map((b) => b.student.name).join(", ")} (${slot.assignment.course.code})`;
+  const names = (slots: DemoDaySlot[]) => slots.flatMap((s) => s.bookings.map((b) => b.student.name)).join(", ");
   const attendance = data.toFinish.attendance.reduce((n, a) => n + a.count, 0);
+  const lead = focus.kind === "now" || focus.kind === "next" ? focus.slots[0] : null;
 
-  const { focus } = data.timeline;
   let headline: React.ReactNode;
-  if (focus.kind === "now") {
-    headline = (
+  let when: React.ReactNode = null;
+  if (focus.kind === "now" && lead) {
+    headline = names(focus.slots);
+    when = (
       <>
-        <span className="font-semibold">Now:</span> {focus.slots.map(who).join(" · ")} — <Countdown to={focus.slots[0].endsAt.toISOString()} now={iso} mode="left" />
+        <span className="text-success">Now</span> · <Countdown to={lead.endsAt.toISOString()} now={iso} mode="left" />
       </>
     );
-  } else if (focus.kind === "next") {
-    const s = focus.slots[0];
-    headline = (
-      <>
-        <span className="font-semibold">Next:</span> {fmtTime(s.startsAt, s.assignment.course.timezone)} {focus.slots.map(who).join(" · ")} —{" "}
-        <Countdown to={s.startsAt.toISOString()} now={iso} mode="until" />
-      </>
-    );
+  } else if (focus.kind === "next" && lead) {
+    headline = names(focus.slots);
+    when = <Countdown to={lead.startsAt.toISOString()} now={iso} mode="until" />;
   } else if (focus.kind === "done") {
-    headline = <>All {stats.demos} demos for today are done.</>;
+    headline = `All ${stats.demos} demos for today are done.`;
   } else {
-    headline = data.nextDemoAt ? <>No demos today · next on {fmt(data.nextDemoAt, data.timezone, "EEE d MMM 'at' HH:mm")}</> : <>No demos booked yet.</>;
+    headline = data.nextDemoAt ? `No demos today · next on ${fmt(data.nextDemoAt, data.timezone, "EEE d MMM 'at' HH:mm")}` : "No demos booked yet.";
   }
 
   return (
-    <Card className="gap-3 p-4 sm:flex-row sm:items-center">
-      <CalendarClock className="hidden size-8 shrink-0 text-primary sm:block" aria-hidden />
-      <div className="min-w-0 flex-1 space-y-1 text-sm">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Demo day{stats.demos > 0 && ` · ${stats.demos} today, ${stats.remaining} to go`}
-        </p>
-        <p className="text-base">{headline}</p>
-        {attendance > 0 && <p className="text-red-700 dark:text-red-400">{attendance} past demo{attendance === 1 ? " has" : "s have"} no attendance recorded</p>}
-      </div>
-      <Button asChild className="shrink-0">
-        <Link href="/today">Open demo day</Link>
-      </Button>
+    <Card variant="board" className="gap-4">
+      <CardHeader>
+        <CardMeta>
+          Demo day{stats.demos > 0 && ` · ${stats.demos} today · ${stats.remaining} to go`}
+        </CardMeta>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          {lead && <Flap text={fmtTime(lead.startsAt, lead.assignment.course.timezone)} className="text-[22px] sm:text-[26px]" />}
+          <div className="min-w-0 space-y-0.5">
+            <p className="truncate text-base type-key">{headline}</p>
+            {lead && (
+              <p className="text-[13px] text-muted-foreground">
+                {when} · {lead.assignment.course.code}
+              </p>
+            )}
+          </div>
+        </div>
+        <Button asChild>
+          <Link href="/today">
+            Open demo day <ArrowRight data-icon="inline-end" />
+          </Link>
+        </Button>
+      </CardContent>
+      {attendance > 0 && (
+        <CardFooter>
+          <AlertCircle aria-hidden className="size-4 text-destructive" />
+          <span className="text-foreground">
+            {attendance} past demo{attendance === 1 ? " has" : "s have"} no attendance recorded
+          </span>
+        </CardFooter>
+      )}
     </Card>
   );
 }
@@ -284,7 +302,7 @@ function FocusCard({ slot, ctx, label, live, children }: { slot: DemoDaySlot; ct
   const tz = slot.assignment.course.timezone;
   const venue = slot.venue;
   return (
-    <Card className={cn("gap-3 p-4", live ? "border-primary ring-1 ring-primary/30" : "border-blue-300 dark:border-blue-900")}>
+    <Card className={cn("gap-3 p-4", live ? "border-primary-text ring-1 ring-primary/30" : "border-blue-300 dark:border-blue-900")}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Pill tone={live ? "live" : "info"}>{label}</Pill>
         <span className="font-medium tabular-nums">{fmtTimeRange(slot.startsAt, slot.endsAt, tz)}</span>
@@ -303,7 +321,7 @@ function FocusCard({ slot, ctx, label, live, children }: { slot: DemoDaySlot; ct
           {venue ? venue.name : "No venue"}
         </span>
         {venue?.meetingUrl && (
-          <a href={venue.meetingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline">
+          <a href={venue.meetingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary-text underline">
             <ExternalLink className="size-3.5" /> Join meeting
           </a>
         )}

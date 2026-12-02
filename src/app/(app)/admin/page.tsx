@@ -84,7 +84,7 @@ export default async function AdminOverviewPage() {
                     <p className="font-medium">{a.title}</p>
                     <p className="truncate text-muted-foreground">{a.detail}</p>
                   </div>
-                  <Link href={a.href} className="shrink-0 font-medium text-primary underline underline-offset-2">
+                  <Link href={a.href} className="shrink-0 font-medium text-primary-text underline underline-offset-2">
                     {a.action}
                   </Link>
                 </Card>
@@ -97,7 +97,7 @@ export default async function AdminOverviewPage() {
       <section aria-label="Platform numbers" className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {stats.map((s) => (
           <Link key={s.label} href={s.href}>
-            <Card className="h-full gap-1 p-4 transition-colors hover:border-primary/40">
+            <Card className="h-full gap-1 p-4 transition-colors hover:border-primary-text/40">
               <p className="text-xs text-muted-foreground">{s.label}</p>
               <p className="text-2xl font-semibold tabular-nums">{s.value}</p>
               <p className="text-xs text-muted-foreground">{s.sub}</p>
@@ -110,7 +110,7 @@ export default async function AdminOverviewPage() {
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-base">Recent activity</CardTitle>
-            <Link href="/admin/audit" className="text-sm text-primary underline underline-offset-2">
+            <Link href="/admin/audit" className="text-sm text-primary-text underline underline-offset-2">
               Full audit log
             </Link>
           </div>

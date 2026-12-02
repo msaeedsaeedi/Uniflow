@@ -1,11 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import { ServiceWorkerRegistrar } from "@/components/pwa";
 import { Toaster } from "@/components/ui/sonner";
+import { mono, sans } from "@/styles/fonts";
 import "./globals.css";
-
-const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   // Absolute links for Open Graph images and canonical URLs; unset in dev, where Next uses localhost.
@@ -18,13 +15,19 @@ export const metadata: Metadata = {
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], apple: "/brand/apple-touch-icon.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#111111" };
+// The browser bar matches the canvas in each scheme (tokens.css: --p-paper, --p-board).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0d0c" },
+  ],
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // The landing and public pages scroll smoothly (landing.css); this tells Next.js to turn that off during route changes.
-    <html lang="en" data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-muted/30">
+    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
         {children}
         <Toaster richColors position="top-center" />
         <ServiceWorkerRegistrar />

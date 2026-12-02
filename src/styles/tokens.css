@@ -1,0 +1,201 @@
+/*
+ * Uniflow design tokens (docs ch. 5, "Design system"; ADR-041).
+ *
+ * Three tiers:
+ *   1. Primitives (--p-*): raw colours. The dark set is the landing page's departure board
+ *      (ADR-020); the light set is the same warm neutrals on paper. Nothing outside this file
+ *      and the landing/public stylesheets reads a primitive.
+ *   2. Semantic tokens: what a colour is for (surface, text, line, action, signal). Each is one
+ *      line with light-dark(), so it follows the element's color-scheme: the system setting by
+ *      default, or the choice in Account (a `data-scheme` marker, see below). shadcn's names
+ *      (--background, --primary, ...) are kept so the ui/ components read them unchanged.
+ *   3. Component styling: Tailwind utilities over the semantic tokens (globals.css @theme).
+ *
+ * Signals keep the landing's meaning: amber is the one action on a view, green is done, red
+ * is blocked. Info and warning are quieter so they never compete with the action.
+ *
+ * Contrast (WCAG 2.2): every text token is at least 4.5:1 and every UI token (input edge,
+ * focus ring) at least 3:1 on background, card and surface-2, in both schemes. Ratios are
+ * noted per line as "on background / card / surface-2". Check new pairs before adding them.
+ */
+
+:root {
+  /* ── Primitives: dark (the board) ── */
+  --p-board: #0d0d0c;
+  --p-panel: #161614;
+  --p-panel-2: #1f1e1b;
+  --p-line: #2a2925;
+  --p-line-strong: #3a3833;
+  --p-edge: #77725f; /* input edges: 4.0 / 3.8 / 3.5 */
+  --p-text: #f1eee6; /* 16.8 / 15.6 / 14.4 */
+  --p-text-2: #b5b0a4; /* 9.0 / 8.4 / 7.7 */
+  --p-text-3: #8d8876; /* 5.5 / 5.1 / 4.7 */
+  --p-amber: #ffb224; /* the one action; focus: 10.8 / 10.1 / 9.2 */
+  --p-amber-ink: #1a1200; /* 10.3 on amber */
+  --p-go: #3dd68c; /* 10.4 / 9.7 / 8.9 */
+  --p-stop: #ff5c4d; /* 6.4 / 5.9 / 5.5 */
+  --p-warn: #e0b56a; /* 10.2 / 9.5 / 8.7 */
+  --p-info: #8db4e8; /* 9.1 / 8.5 / 7.8 */
+  --p-slate: #9aa3b5; /* offline: 7.7 / 7.1 / 6.6 */
+
+  /* ── Primitives: light (paper) ── */
+  --p-paper: #f6f5f1;
+  --p-paper-card: #ffffff;
+  --p-paper-2: #eeece6;
+  --p-paper-line: #e2dfd6;
+  --p-paper-line-strong: #cfcbbf;
+  --p-paper-edge: #858072; /* input edges: 3.6 / 3.9 / 3.3 */
+  --p-ink: #1a1915; /* 16.1 / 17.6 / 14.9 */
+  --p-ink-2: #56524a; /* 7.1 / 7.8 / 6.6 */
+  --p-ink-3: #6e6a5f; /* 5.0 / 5.4 / 4.6 */
+  --p-amber-deep: #8a5600; /* amber as text on paper: 5.6 / 6.2 / 5.2 */
+  --p-amber-ring: #b06a00; /* focus on paper (#ffb224 is only 1.7:1): 3.9 / 4.3 / 3.6 */
+  --p-go-deep: #0b6b3e; /* 6.0 / 6.5 / 5.5; at least 4.8 on its own 10 % tint (chips) */
+  --p-stop-deep: #b02a18; /* 6.0 / 6.4 / 5.4; at least 4.7 on its own 10 % tint (chips) */
+  --p-warn-deep: #8a5600; /* 5.6 / 6.2 / 5.2 */
+  --p-info-deep: #2c5c9a; /* 6.2 / 6.8 / 5.7 */
+  --p-slate-deep: #5b6475; /* offline: 5.5 / 6.0 / 5.0 */
+}
+
+/*
+ * Semantic tokens are declared on every element that sets its own scheme, not only on :root:
+ * Tailwind's CSS pipeline polyfills light-dark() by resolving it where the token is declared, so
+ * a nested `scheme-light` / `scheme-dark` panel (the /dev/ui catalogue) needs its own copy.
+ */
+:root,
+.scheme-light,
+.scheme-dark {
+  /* ── Semantic: surfaces ── */
+  --background: light-dark(var(--p-paper), var(--p-board)); /* page canvas, sidebar */
+  --card: light-dark(var(--p-paper-card), var(--p-panel)); /* content panels */
+  --surface-2: light-dark(var(--p-paper-2), var(--p-panel-2)); /* raised or hovered inside a card */
+  --popover: light-dark(var(--p-paper-card), var(--p-panel-2));
+  --muted: var(--surface-2);
+  --secondary: var(--surface-2);
+  --accent: var(--surface-2);
+
+  /* ── Semantic: text ── */
+  --foreground: light-dark(var(--p-ink), var(--p-text));
+  --muted-foreground: light-dark(var(--p-ink-2), var(--p-text-2));
+  --text-3: light-dark(var(--p-ink-3), var(--p-text-3)); /* meta, placeholders */
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+
+  /* ── Semantic: lines ── */
+  --border: light-dark(var(--p-paper-line), var(--p-line)); /* dividers, card edges (decorative) */
+  --border-strong: light-dark(var(--p-paper-line-strong), var(--p-line-strong));
+  --input: light-dark(var(--p-paper-edge), var(--p-edge)); /* form control edges: 3:1 */
+
+  /* ── Semantic: action and focus ── */
+  --primary: var(--p-amber); /* fill; amber with ink text reads the same in both schemes */
+  --primary-foreground: var(--p-amber-ink);
+  --primary-text: light-dark(var(--p-amber-deep), var(--p-amber)); /* amber used as text or icon */
+  --focus: light-dark(var(--p-amber-ring), var(--p-amber));
+  --ring: var(--focus);
+
+  /* ── Semantic: signals ── */
+  --success: light-dark(var(--p-go-deep), var(--p-go)); /* done: booked, released */
+  --destructive: light-dark(var(--p-stop-deep), var(--p-stop)); /* blocked: full, conflict, delete */
+  --warning: light-dark(var(--p-warn-deep), var(--p-warn)); /* needs a look, never the action */
+  --info: light-dark(var(--p-info-deep), var(--p-info));
+  --offline: light-dark(var(--p-slate-deep), var(--p-slate)); /* #161: offline and sync states */
+
+  /* Charts: neutral steps until a chart needs categories (see the dataviz rules in ch. 5). */
+  --chart-1: var(--p-amber);
+  --chart-2: var(--muted-foreground);
+  --chart-3: var(--text-3);
+  --chart-4: var(--border-strong);
+  --chart-5: var(--border);
+
+  /*
+   * ── Material: light from above (the landing's surfaces) ──
+   * Surfaces are lit, not flat: a highlight on the top edge, a darker bottom edge, a hairline
+   * ring and a soft drop shadow. Recipes live in materials.css; these are their colours.
+   */
+  --hl: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.06)); /* top-edge highlight */
+  --hl-strong: light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.08));
+  --ring-shade: light-dark(rgb(40 32 16 / 0.07), rgb(0 0 0 / 0.55)); /* hairline around raised panels */
+  --drop: light-dark(rgb(60 48 24 / 0.12), rgb(0 0 0 / 0.7)); /* soft shadow under panels */
+  --press: light-dark(rgb(60 48 24 / 0.16), rgb(0 0 0 / 0.5)); /* inner shadow of a pressed key */
+  --recess: light-dark(rgb(60 48 24 / 0.07), rgb(0 0 0 / 0.55)); /* inner shadow of a field */
+  /* Panel and key gradients, top to bottom. */
+  --panel-top: light-dark(#ffffff, #191816);
+  --panel-bottom: light-dark(#fdfcfa, #151513);
+  --board-top: light-dark(#ffffff, #1a1917);
+  --board-bottom: light-dark(#fbfaf7, #141412);
+  --key-top: light-dark(#ffffff, #24231f);
+  --key-bottom: light-dark(#f4f2ed, #1a1916);
+  --key-top-hover: light-dark(#ffffff, #2a2925);
+  --key-bottom-hover: light-dark(#eeece6, #1f1e1b);
+  --field-top: light-dark(#f7f6f2, #141412);
+  --field-bottom: light-dark(#ffffff, #191815);
+  /* Split-flap cell halves and seam. */
+  --flap-top: light-dark(#ffffff, #2a2925);
+  --flap-bottom: light-dark(#f2f0ea, #201f1c);
+  --flap-seam: light-dark(rgb(40 32 16 / 0.16), rgb(0 0 0 / 0.75));
+  /* Strip under a board (its footer line) and the hero's warm light from above. */
+  --strip: light-dark(rgb(60 48 24 / 0.035), rgb(0 0 0 / 0.18));
+  --haze: light-dark(rgb(255 190 80 / 0.16), rgb(255 244 222 / 0.08));
+  /* The primary key: amber lit from above, darker amber at the bottom edge, a faint glow. */
+  --amber-hover: #ffbe45;
+  --amber-press: #f5a815;
+  --amber-edge: rgb(122 70 0 / 0.35);
+  --amber-glow: light-dark(rgb(230 150 0 / 0.3), rgb(255 178 36 / 0.35));
+  --amber-ground: light-dark(rgb(122 70 0 / 0.28), rgb(0 0 0 / 0.6));
+
+  /* Film grain strength (materials.css `material-grain`): felt, not seen. */
+  --grain: 0.035;
+
+  /* ── Shape, size, motion ── */
+  --radius: 0.5rem;
+  --radius-field: 0.625rem; /* inputs, selects, textareas */
+  --radius-card: 0.875rem; /* cards and boards */
+  /*
+   * Control heights: compact for a mouse, at least 44 px for a finger (Fitts; WCAG 2.5.5 AAA,
+   * 2.5.8 AA). Buttons and fields share them, so a row of controls always lines up.
+   */
+  --control-h-xs: 1.5rem;
+  --control-h-sm: 1.75rem;
+  --control-h: 2rem;
+  --control-h-lg: 2.5rem;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-1: 120ms; /* hover, press */
+  --dur-2: 200ms; /* open, close */
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-h-xs: 2.25rem;
+    --control-h-sm: 2.5rem;
+    --control-h: 2.75rem;
+    --control-h-lg: 3rem;
+  }
+}
+
+/*
+ * The scheme. With no choice the system decides (color-scheme above). A choice made in Account
+ * renders a `data-scheme` marker in the app layout; :has() lifts it to the root so the body,
+ * toasts and portalled menus follow too. Server-rendered from a cookie: no inline script, no
+ * flash, no layout shift. Landing and public pages are dark only (ADR-020, ADR-028).
+ */
+:root:has([data-scheme="light"]) {
+  color-scheme: light;
+}
+
+:root:has([data-scheme="dark"]),
+:root:has([data-theme="uniflow-landing"]) {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+  }
+}

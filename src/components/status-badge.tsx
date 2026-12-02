@@ -1,15 +1,7 @@
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
 
-const TONES = {
-  neutral: "bg-muted text-muted-foreground",
-  info: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
-  success: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-  warning: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  danger: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
-} as const;
-
-type Tone = keyof typeof TONES;
+/** Badge tones (ui/badge.tsx): colour from the semantic tokens, the label in words. */
+type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const LABELS: Record<string, [string, Tone]> = {
   // assignment
@@ -40,9 +32,13 @@ const LABELS: Record<string, [string, Tone]> = {
 
 export function StatusBadge({ status, label, tone, className }: { status: string; label?: string; tone?: Tone; className?: string }) {
   const [defaultLabel, defaultTone] = LABELS[status] ?? [status, "neutral"];
-  return <Badge className={cn(TONES[tone ?? defaultTone], className)}>{label ?? defaultLabel}</Badge>;
+  return (
+    <Badge variant={tone ?? defaultTone} className={className}>
+      {label ?? defaultLabel}
+    </Badge>
+  );
 }
 
 export function Pill({ children, tone = "neutral" }: { children: React.ReactNode; tone?: Tone }) {
-  return <Badge className={TONES[tone]}>{children}</Badge>;
+  return <Badge variant={tone}>{children}</Badge>;
 }

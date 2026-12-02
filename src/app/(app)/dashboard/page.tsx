@@ -1,28 +1,44 @@
 import Link from "@/components/app-link";
 import { courseFallbacks } from "@/lib/offline-urls";
 import { redirect } from "next/navigation";
-import { CalendarClock, ExternalLink, GraduationCap, MapPin, Plus, Presentation, Users } from "lucide-react";
+import { ArrowRight, ExternalLink, MapPin, Plus, UserRound } from "lucide-react";
 import { AddToCalendar } from "@/components/add-to-calendar";
 import { DemoDaySummary } from "@/components/demo-day";
+import { List, Row } from "@/components/layout/list";
+import { EmptyState, PageHeader } from "@/components/layout/page-header";
+import { Section } from "@/components/layout/section";
 import { Countdown } from "@/components/live";
-import { EmptyState, PageHeader } from "@/components/page-header";
-import { InstallHint } from "@/components/pwa";
 import { StatusBadge } from "@/components/status-badge";
 import { TaskList } from "@/components/task-list";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { fmt, fmtTimeRange } from "@/lib/time";
-import { cn } from "@/lib/utils";
+import { Card, CardContent, CardHeader, CardMeta, CardTitle } from "@/components/ui/card";
+import { Flap } from "@/components/ui/flap";
+import { Mono } from "@/components/ui/mono";
+import { DEFAULT_TIMEZONE, fmt, fmtTime, fmtTimeRange } from "@/lib/time";
+import { plural } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
 import { bookingCalendarOptions } from "@/server/services/calendar";
 import { getDemoDay } from "@/server/services/demo-day";
 import { canCreateCourseFor, myRoleKinds } from "@/server/services/courses";
-import { getHome, type Home } from "@/server/services/home";
+import { getHome, type Home, type Task } from "@/server/services/home";
 
 type Studying = NonNullable<Home["studying"]>;
+type Booking = Studying["upcoming"][number];
+type HomeCourse = NonNullable<Home["teaching"]>["courses"][number];
 
 export const metadata = { title: "Home" };
 
+const TONE_ORDER: Record<Task["tone"], number> = { danger: 0, warning: 1, info: 2 };
+
+/*
+ * Home answers three questions, in this order (docs ch. 3):
+ *   1. What's next? One board: today's demo day for hosts, the next demo for students. It holds
+ *      the page's one amber action.
+ *   2. What needs me? Every task from every course, most urgent first, in one list.
+ *   3. Where are my courses? Rows, by code.
+ * Teaching and studying are no longer separate sections: the course rows and tasks say which is
+ * which, so people in both roles read one page instead of two (Hick).
+ */
 export default async function DashboardPage() {
   const user = await requireUser();
   // Admins run the platform and never join courses: the console is their home.
@@ -33,17 +49,21 @@ export default async function DashboardPage() {
   const home = await getHome(user, now);
   const [roles, canCreate] = await Promise.all([home.teaching ? myRoleKinds(user) : null, canCreateCourseFor(user)]);
   const demoDay = roles?.hosts ? await getDemoDay(user, { now }) : null;
-  const both = Boolean(home.teaching && home.studying);
   const firstName = user.name.split(" ")[0];
 
+  const tasks = [...(home.teaching?.tasks ?? []), ...(home.studying?.tasks ?? [])].sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]);
+  const courses = [...(home.teaching?.courses ?? []), ...(home.studying?.courses ?? [])];
+  const upcoming = home.studying?.upcoming ?? [];
+  const toBook = home.studying?.toBook;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <PageHeader
+        meta={fmt(now, DEFAULT_TIMEZONE, "EEE d MMM")}
         title={`Hi, ${firstName}`}
-        description={both ? "You teach some courses and study in others — each has its own list below." : "Here's what needs you."}
         actions={
           canCreate.ok && (
-            <Button asChild variant="outline">
+            <Button asChild variant="secondary" size="sm">
               <Link href="/courses/new">
                 <Plus /> New course
               </Link>
@@ -52,167 +72,202 @@ export default async function DashboardPage() {
         }
       />
 
-      <InstallHint />
-
       {!home.hasAnyCourse && (
-        <EmptyState title="You're not in any course yet">
-          Students: your TA or instructor adds you by email, and you&apos;ll get a notification when they do.
-          <br />
-          Staff: create a course and add your class list.
-        </EmptyState>
+        <EmptyState title="You're not in any course yet">Your TA or instructor adds you by email; we&apos;ll let you know. Staff can create a course.</EmptyState>
       )}
 
-      {home.teaching && (
-        <Section icon={Presentation} title="Teaching" subtitle={both ? "Courses you run as a TA or instructor" : undefined}>
-          {demoDay && <DemoDaySummary data={demoDay} now={now} />}
-          <TaskList tasks={home.teaching.tasks} empty="Nothing waiting on you in the courses you teach." />
-          <CourseList courses={home.teaching.courses} staff />
+      {(demoDay || upcoming.length > 0 || (toBook && toBook.count > 0)) && (
+        <Section id="next" title="Next up">
+          <div className="grid gap-4">
+            {demoDay && <DemoDaySummary data={demoDay} now={now} />}
+            {upcoming[0] ? (
+              <NextDemo booking={upcoming[0]} now={now} primary={!demoDay} />
+            ) : (
+              toBook && toBook.count > 0 && <ToBook count={toBook.count} href={toBook.href} primary={!demoDay} />
+            )}
+          </div>
         </Section>
       )}
 
-      {home.studying && (
-        <Section icon={GraduationCap} title="Studying" subtitle={both ? "Courses you take as a student" : undefined}>
-          <UpcomingDemos upcoming={home.studying.upcoming} toBook={home.studying.toBook} now={now} />
-          <TaskList tasks={home.studying.tasks} empty="Nothing to book right now. We'll tell you when a new demo opens." />
-          <CourseList courses={home.studying.courses} />
+      {home.hasAnyCourse && (
+        <Section id="tasks" title="Needs you" count={tasks.length || undefined}>
+          <TaskList tasks={tasks} empty="Nothing needs you right now. We'll tell you when something does." />
+        </Section>
+      )}
+
+      {upcoming.length > 1 && (
+        <Section id="upcoming" title="Later">
+          <List>
+            {upcoming.slice(1).map((b) => (
+              <UpcomingRow key={b.id} booking={b} />
+            ))}
+          </List>
+        </Section>
+      )}
+
+      {courses.length > 0 && (
+        <Section id="courses" title="Courses" count={courses.length}>
+          <List>
+            {courses.map((c) => (
+              <CourseRow key={c.id} course={c} />
+            ))}
+          </List>
         </Section>
       )}
 
       {home.archived.length > 0 && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">{home.archived.length} archived course{home.archived.length === 1 ? "" : "s"}</summary>
-          <ul className="mt-2 space-y-1">
+        <details className="group/arch text-sm">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full py-1 text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <ArrowRight aria-hidden className="size-3.5 transition-transform duration-(--dur-1) group-open/arch:rotate-90" />
+            {plural(home.archived.length, "archived course")}
+          </summary>
+          <List className="mt-3">
             {home.archived.map((c) => (
-              <li key={c.id}>
-                <Link className="hover:underline" href={c.role === "STUDENT" ? `/courses/${c.id}` : `/courses/${c.id}/manage`} offlineFallback={c.role === "STUDENT" ? undefined : courseFallbacks(c.id)}>
-                  {c.code} — {c.title} ({c.term})
-                </Link>
-              </li>
+              <Row
+                key={c.id}
+                href={c.role === "STUDENT" ? `/courses/${c.id}` : `/courses/${c.id}/manage`}
+                offlineFallback={c.role === "STUDENT" ? undefined : courseFallbacks(c.id)}
+                leading={<CourseCode code={c.code} />}
+                title={c.title}
+                detail={c.term}
+              />
             ))}
-          </ul>
+          </List>
         </details>
       )}
     </div>
   );
 }
 
-function Section({ icon: Icon, title, subtitle, children }: { icon: typeof Presentation; title: string; subtitle?: string; children: React.ReactNode }) {
-  const id = `section-${title.toLowerCase()}`;
-  return (
-    <section aria-labelledby={id} className="space-y-3">
-      <div className="flex items-baseline gap-2">
-        <h2 id={id} className="flex items-center gap-2 text-lg font-semibold">
-          <Icon className="size-5 text-primary" aria-hidden /> {title}
-        </h2>
-        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
+/* ── Next up ── */
 
-type HomeCourse = NonNullable<Home["teaching"]>["courses"][number];
-
-function CourseList({ courses, staff }: { courses: HomeCourse[]; staff?: boolean }) {
+/** The student's next demo as a board: the time on split-flap cells, where and with whom, and what to do. */
+function NextDemo({ booking: b, now, primary }: { booking: Booking; now: Date; primary: boolean }) {
+  const tz = b.assignment.course.timezone;
+  const venue = b.slot.venue;
+  const started = b.slot.startsAt <= now;
+  const href = `/courses/${b.assignment.courseId}/assignments/${b.assignment.id}`;
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-      {courses.map((c) => (
-        <Link key={c.id} href={staff ? `/courses/${c.id}/manage` : `/courses/${c.id}`} offlineFallback={staff ? courseFallbacks(c.id) : undefined}>
-          <Card className="h-full gap-1 p-3 text-sm transition-colors hover:border-primary/40">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">
-                {c.code} · {c.term}
+    <Card variant="board" className="gap-4">
+      <CardHeader>
+        <CardMeta>
+          {b.assignment.course.code} · Your next demo
+        </CardMeta>
+        <CardTitle className="text-lg">
+          <Link href={href} className="rounded-sm underline-offset-4 hover:underline">
+            {b.assignment.title}
+          </Link>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <Flap text={fmtTime(b.slot.startsAt, tz)} tone={started ? "success" : "default"} className="text-[24px] sm:text-[28px]" />
+          <div className="min-w-0 space-y-1 text-[13px] text-muted-foreground">
+            <p className="text-foreground">
+              {fmt(b.slot.startsAt, tz, "EEE d MMM")} ·{" "}
+              {started ? (
+                <span className="text-success">
+                  In progress, <Countdown to={b.slot.endsAt.toISOString()} now={now.toISOString()} mode="left" />
+                </span>
+              ) : (
+                <Countdown to={b.slot.startsAt.toISOString()} now={now.toISOString()} mode="demo" />
+              )}
+            </p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+                <MapPin aria-hidden className="size-3.5 shrink-0" />
+                <span className="truncate">{venue ? [venue.name, venue.location].filter(Boolean).join(", ") : "Venue to be announced"}</span>
               </span>
-              {staff && <StatusBadge status={c.role} />}
-            </div>
-            <p className="font-medium">{c.title}</p>
-            {staff && (
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Users className="size-3.5" /> {c.studentCount} student{c.studentCount === 1 ? "" : "s"}
-              </p>
-            )}
-          </Card>
-        </Link>
-      ))}
-    </div>
+              <span className="inline-flex items-center gap-1">
+                <UserRound aria-hidden className="size-3.5 shrink-0" /> {b.slot.ta.name}
+              </span>
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AddToCalendar options={bookingCalendarOptions(b)} />
+          {venue?.meetingUrl ? (
+            <Button asChild variant={primary ? "primary" : "secondary"}>
+              <a href={venue.meetingUrl} target="_blank" rel="noreferrer">
+                <ExternalLink /> Join online
+              </a>
+            </Button>
+          ) : (
+            <Button asChild variant={primary ? "primary" : "secondary"}>
+              <Link href={href}>
+                Details <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
-function UpcomingDemos({ upcoming, toBook, now }: { upcoming: Studying["upcoming"]; toBook: Studying["toBook"]; now: Date }) {
-  if (upcoming.length === 0) {
-    if (toBook.count === 0) return null;
-    return (
-      <Card>
-        <CardHeader>
-          <CardDescription>Your next demo</CardDescription>
-          <CardTitle>
-            Nothing booked: {toBook.count} demo{toBook.count === 1 ? "" : "s"} to book
-          </CardTitle>
-        </CardHeader>
-        {toBook.href && (
-          <CardContent>
-            <Button asChild size="sm">
-              <Link href={toBook.href}>Book a slot</Link>
-            </Button>
-          </CardContent>
-        )}
-      </Card>
-    );
-  }
+/** Nothing booked yet: how many demos are waiting, and the way to book the most urgent. */
+function ToBook({ count, href, primary }: { count: number; href: string | null; primary: boolean }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {upcoming.map((b, i) => {
-        const tz = b.assignment.course.timezone;
-        const venue = b.slot.venue;
-        return (
-          // The title link stretches over the whole card; the buttons sit above it.
-          <Card key={b.id} className={cn("relative transition-colors hover:border-primary/40", i === 0 && "border-primary/50 ring-1 ring-primary/20")}>
-            <CardHeader>
-              <CardDescription>
-                {i === 0 ? (
-                  <>
-                    Your next demo · {b.assignment.course.code} ·{" "}
-                    {b.slot.startsAt <= now ? (
-                      <span className="font-medium text-foreground">
-                        in progress, <Countdown to={b.slot.endsAt.toISOString()} now={now.toISOString()} mode="left" />
-                      </span>
-                    ) : (
-                      <Countdown to={b.slot.startsAt.toISOString()} now={now.toISOString()} mode="demo" className="font-medium text-foreground" />
-                    )}
-                  </>
-                ) : (
-                  b.assignment.course.code
-                )}
-              </CardDescription>
-              <CardTitle>
-                <Link className="after:absolute after:inset-0 after:rounded-xl hover:underline" href={`/courses/${b.assignment.courseId}/assignments/${b.assignment.id}`}>
-                  {b.assignment.title}
-                </Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <p className="flex items-center gap-2">
-                <CalendarClock className="size-4 shrink-0 text-muted-foreground" />
-                {fmt(b.slot.startsAt, tz, "EEE d MMM")}, {fmtTimeRange(b.slot.startsAt, b.slot.endsAt, tz)}
-              </p>
-              <p className="flex items-center gap-2">
-                <MapPin className="size-4 shrink-0 text-muted-foreground" />
-                {venue ? [venue.name, venue.location].filter(Boolean).join(", ") : "Venue to be announced"} · with {b.slot.ta.name}
-              </p>
-              <div className="relative z-10 flex flex-wrap items-center gap-2 pt-2">
-                {venue?.meetingUrl && (
-                  <Button asChild size="sm">
-                    <a href={venue.meetingUrl} target="_blank" rel="noreferrer">
-                      <ExternalLink /> Join online
-                    </a>
-                  </Button>
-                )}
-                <AddToCalendar options={bookingCalendarOptions(b)} />
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
+    <Card variant="board">
+      <CardContent className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <CardMeta>Your next demo</CardMeta>
+          <p className="text-base type-key">Nothing booked · {plural(count, "demo")} to book</p>
+        </div>
+        {href && (
+          <Button asChild variant={primary ? "primary" : "secondary"}>
+            <Link href={href}>
+              Book a slot <ArrowRight data-icon="inline-end" />
+            </Link>
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   );
+}
+
+/* ── Rows ── */
+
+function UpcomingRow({ booking: b }: { booking: Booking }) {
+  const tz = b.assignment.course.timezone;
+  const venue = b.slot.venue;
+  return (
+    <Row
+      href={`/courses/${b.assignment.courseId}/assignments/${b.assignment.id}`}
+      leading={<CourseCode code={b.assignment.course.code} />}
+      title={b.assignment.title}
+      detail={[venue?.name ?? "Venue to be announced", `with ${b.slot.ta.name}`].join(" · ")}
+      meta={
+        <Mono className="text-[11px] text-foreground">
+          {fmt(b.slot.startsAt, tz, "EEE d MMM")} · {fmtTimeRange(b.slot.startsAt, b.slot.endsAt, tz)}
+        </Mono>
+      }
+    />
+  );
+}
+
+function CourseRow({ course: c }: { course: HomeCourse }) {
+  const staff = c.role !== "STUDENT";
+  return (
+    <Row
+      href={staff ? `/courses/${c.id}/manage` : `/courses/${c.id}`}
+      offlineFallback={staff ? courseFallbacks(c.id) : undefined}
+      leading={<CourseCode code={c.code} />}
+      title={c.title}
+      detail={c.term}
+      meta={
+        staff ? (
+          <>
+            <span className="hidden tabular-nums sm:inline">{plural(c.studentCount, "student")}</span>
+            <StatusBadge status={c.role} />
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** A course code in the board's mono, a fixed width so titles line up down the list. */
+function CourseCode({ code }: { code: string }) {
+  return <Mono className="w-16 truncate text-[11px] text-text-3">{code}</Mono>;
 }

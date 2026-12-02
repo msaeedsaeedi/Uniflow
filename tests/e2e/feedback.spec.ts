@@ -31,8 +31,9 @@ test("a student answers the booking survey and sends feedback; only the platform
 
   // Usage data can be turned off in Account.
   await open(ria, "/account");
-  await ria.getByLabel("Share usage data").uncheck();
-  await ria.getByRole("button", { name: "Save" }).nth(2).click();
+  const usage = ria.locator("form").filter({ has: ria.getByLabel("Share usage data") });
+  await usage.getByLabel("Share usage data").uncheck();
+  await usage.getByRole("button", { name: "Save" }).click();
   await expect(ria.getByText(/Usage data is off/)).toBeVisible();
 
   // The admin console has no insights or feedback, and /platform turns admins away.

@@ -1,38 +1,68 @@
 import { cva, type VariantProps } from "class-variance-authority"
 
-/**
- * Button styles. A control blocked by the offline policy (#161) carries
- * `data-offline="blocked"`: it keeps its full shape, muted with a dashed edge, and is
- * never faded to 50 % like a business-rule `disabled` one.
+/*
+ * Buttons are keys on the board (materials.css, docs ch. 5):
+ *
+ * - `primary`: the amber key, for the one action a view is about (Hick: one obvious choice).
+ *   Never two on the same view.
+ * - `secondary`: a lit neutral key, for every other action.
+ * - `ghost`: no key until hovered, for toolbars and navigation.
+ * - `danger`: a neutral key with red text, so a destructive action is visible without
+ *   competing with the primary one.
+ * - `link`: underlined text.
+ *
+ * `default`, `outline` and `destructive` are the earlier names of primary, secondary and
+ * danger; existing call sites keep working and move over screen by screen (#58).
+ *
+ * States, in the order `controlState` resolves them:
+ * - `disabled` (a business rule): flat and quiet, never the faded amber key.
+ * - pending (`aria-busy`): keeps its look; NetworkButton swaps the label for a spinner in place,
+ *   so the button keeps its width.
+ * - offline (`data-offline="blocked"`, #161): full shape, muted, dashed edge.
+ *
+ * Height comes from the shared control heights: compact for a mouse, at least 44 px on touch.
  */
+
+const primary = "material-primary relative isolate overflow-hidden"
+const secondary = "material-key border-border-strong hover:border-input"
+const danger = "material-key border-border-strong text-destructive hover:border-input hover:text-destructive"
+
 export const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 data-[offline=blocked]:cursor-not-allowed data-[offline=blocked]:border-dashed data-[offline=blocked]:border-offline/50 data-[offline=blocked]:bg-muted data-[offline=blocked]:text-offline data-[offline=blocked]:hover:bg-muted data-[offline=blocked]:hover:text-offline data-[offline=blocked]:active:translate-y-0 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  [
+    "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding type-key text-sm whitespace-nowrap select-none",
+    "transition-[transform,box-shadow,background-color,border-color,color] duration-(--dur-1) ease-(--ease-out)",
+    // Grounded: hover changes light, a press sinks in. Reduced motion keeps only the light.
+    "motion-safe:active:not-aria-[haspopup]:scale-[0.97] motion-safe:active:duration-[60ms]",
+    "aria-busy:cursor-progress",
+    "disabled:pointer-events-none disabled:not-aria-busy:border-border disabled:not-aria-busy:bg-surface-2 disabled:not-aria-busy:bg-none disabled:not-aria-busy:text-text-3 disabled:not-aria-busy:shadow-none disabled:not-aria-busy:after:hidden",
+    "data-[offline=blocked]:cursor-not-allowed data-[offline=blocked]:border-dashed data-[offline=blocked]:border-offline/60 data-[offline=blocked]:bg-surface-2 data-[offline=blocked]:bg-none data-[offline=blocked]:text-offline data-[offline=blocked]:shadow-none data-[offline=blocked]:after:hidden data-[offline=blocked]:active:scale-100",
+    "aria-invalid:border-destructive",
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    // A trailing arrow points where the key goes: it nudges on hover.
+    "[&_[data-icon=inline-end]]:transition-transform [&_[data-icon=inline-end]]:duration-(--dur-1) motion-safe:hover:[&_[data-icon=inline-end]]:translate-x-0.5",
+  ],
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
-        outline:
-          "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+        primary,
+        default: primary,
+        secondary,
+        outline: secondary,
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-        destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+          "text-muted-foreground hover:bg-surface-2 hover:text-foreground aria-expanded:bg-surface-2 aria-expanded:text-foreground aria-[current=page]:bg-surface-2 aria-[current=page]:text-foreground",
+        danger,
+        destructive: danger,
+        link: "h-auto! rounded-sm px-0! text-foreground underline decoration-border-strong underline-offset-4 hover:decoration-foreground",
       },
       size: {
-        default:
-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-8",
-        "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-9",
+        default: "h-control gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        xs: "h-control-xs gap-1 px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-control-sm gap-1 px-3 text-[0.8125rem] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-control-lg gap-2 px-5 text-[0.9375rem] has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
+        icon: "size-control",
+        "icon-xs": "size-control-xs [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-control-sm [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-lg": "size-control-lg",
       },
     },
     defaultVariants: {

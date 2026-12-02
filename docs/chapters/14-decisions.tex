@@ -225,7 +225,7 @@ Add one for every deliberate trade-off.
   {Departments want instructors to manage their own co-instructors, or self-service creation is
    abused.}
 
-\adr{020}{A public landing page at /, designed as a departure board}{2026-11-21}{Accepted; public pages share its theme (ADR-028)}
+\adr{020}{A public landing page at /, designed as a departure board}{2026-11-21}{Accepted; public pages share its theme (ADR-028); the app adopts it (ADR-041)}
   {\route{/} only redirected to \route{/login}, which had one line of description. Accounts are
    invite-only, so people arriving from an invite, a shared link or a search had no way to learn
    what Slotty does, what their part is, or how to get in, and users reported being confused. Two
@@ -241,7 +241,7 @@ Add one for every deliberate trade-off.
    copy stays within a word budget per section, and detail sits behind a tap (\ui{Invite only},
    \ui{More questions}). Everything is visible as the server renders it; motion is CSS, one
    IntersectionObserver per animation and one WebGL shader for the hero's light, all off under
-   reduced motion. The design is scoped to a \code{data-theme="slotty-landing"} wrapper.}
+   reduced motion. The design is scoped to a \code{data-theme="uniflow-landing"} wrapper.}
   {The copy describes shipped behaviour and must change with it: a flow change in
    \cref{ch:journeys} also checks \src{src/components/landing}. The landing page deliberately
    looks unlike the app; the app's theme is untouched. The how-it-works stepper follows the scroll,
@@ -420,13 +420,13 @@ Add one for every deliberate trade-off.
    back-merge could push directly), or a staging environment fits the budget (deploy \code{dev}
    there).}
 
-\adr{028}{Public pages share the landing page's theme}{2026-11-22}{Accepted; narrows ADR-020's ``looks unlike the app'' to the signed-in app}
+\adr{028}{Public pages share the landing page's theme}{2026-11-22}{Accepted; narrows ADR-020's ``looks unlike the app'' to the signed-in app; the app adopts the theme in ADR-041}
   {The landing page (ADR-020) has its own dark departure-board design, but the pages right after
    it (sign-in, password reset, invite acceptance, privacy) used the app's plain grey components,
    so a visitor who clicked \ui{Sign in} landed in what looked like a different product (issue
    \#60).}
   {Every signed-out page uses \code{PublicShell} (\src{src/components/public}): the landing
-   wrapper (\code{data-theme="slotty-landing"}), its fonts and footer, the hero's haze shader
+   wrapper (\code{data-theme="uniflow-landing"}), its fonts and footer, the hero's haze shader
    (\code{HeroShader}) behind a header with the wordmark and the menu's quiet \ui{How it works}
    pill, and on the sign-in pages the hero's faint split-flap mark behind the form panel.
    \src{public.css} maps the app's shadcn colour tokens to the landing palette inside that
@@ -708,3 +708,27 @@ Add one for every deliberate trade-off.
    who can't book, a disputed mark) goes to its staff; the admin can't look first. Oversight of
    marks across courses needs a department coordinator role, tracked separately.}
   {A department asks for oversight of its courses' marks, or support needs to see inside courses.}
+
+\adr{041}{The app adopts the departure board, with a light scheme}{2026-12-02}{Accepted; supersedes ``the signed-in app keeps its own theme'' in ADR-020 and ADR-028}
+  {The signed-in app used stock grey components while the landing and public pages used the
+   departure board (ADR-020, ADR-028), so signing in felt like entering another product. Screens
+   grew one feature at a time: colours hard-coded per page (raw palette classes in about 15 files,
+   one callout copied twice), hand-made boxes beside \code{Card}, 28--32\,px buttons, a
+   low-contrast focus ring, no skip link, and a dark palette nothing turned on (issue \#58).}
+  {One design system in the landing's identity (\cref{sec:design-system}; slice 1 is \#214):
+   tokens in three tiers, with dark as the board and light as the same neutrals on paper,
+   following the device unless Account says otherwise (a cookie, rendered on the server); the
+   landing's lit surfaces as material utilities shared by every component; Mona Sans and Martian
+   Mono app-wide; a server-rendered shell with a sidebar on desktop and a bottom bar on phones;
+   Home rebuilt on \code{Section}, \code{List} and \code{Row}. Shadcn's token and variant names
+   stay, so existing screens take the new look at once and move to the new components screen by
+   screen; a lint rule stops new raw colours.}
+  {\code{light-dark()} and \code{:has()} need current browsers (2023--24 and later); older ones
+   get the light scheme. The scheme is per device, not per account. Screens not yet moved still
+   use their own layouts and the older variant names until their slice. Rejected: dark only (hard
+   to read on projectors and in daylight), a theme script in the page head (an inline script
+   against the planned CSP, and a flash without it), keeping the top header (courses a click
+   deeper, crowded on phones), the WebGL shader in the app (GPU and battery on busy screens; a
+   static haze keeps the look), grain on the canvas only (panels looked pasted on).}
+  {Browser support data shows real users on browsers without \code{light-dark()}, or a second
+   brand or institution theme is needed.}

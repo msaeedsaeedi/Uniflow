@@ -4,6 +4,8 @@ import { currentSessionHash, requireUser } from "@/server/auth/session";
 import { bool, run, str, type ActionState } from "@/server/action-utils";
 import { changePassword, setEmailPreferences, setShareUsageData, setTimeFormat, signOutOtherSessions, updateProfile } from "@/server/services/accounts";
 import { DomainError } from "@/domain/result";
+import { cookies } from "next/headers";
+import { parseScheme, SCHEME_COOKIE, SCHEME_COOKIE_MAX_AGE } from "@/lib/scheme";
 
 export async function updateProfileAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
@@ -57,3 +59,15 @@ export async function signOutOthersAction(): Promise<ActionState> {
   });
 }
 
+
+/** Light, dark or the device's setting, for this device only (a cookie, ADR-041). */
+export async function setSchemeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    await requireUser();
+    const scheme = parseScheme(fd.get("scheme"));
+    const jar = await cookies();
+    if (scheme === "system") jar.delete(SCHEME_COOKIE);
+    else jar.set(SCHEME_COOKIE, scheme, { secure: true, sameSite: "lax", path: "/", maxAge: SCHEME_COOKIE_MAX_AGE });
+    return "Appearance saved.";
+  });
+}

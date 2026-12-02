@@ -42,9 +42,10 @@ export function NetworkButton({
       data-variant={variant}
       data-size={size}
       data-offline={offline ? "blocked" : undefined}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, className }), pending && "relative")}
       disabled={state === "disabled" || state === "pending"}
       aria-disabled={offline || undefined}
+      aria-busy={pending || undefined}
       title={offline ? reason : title}
       onClick={(e) => {
         // Also blocks during the 2 s before "offline" shows: with no network the request
@@ -59,8 +60,9 @@ export function NetworkButton({
       }}
       {...props}
     >
-      {pending && <Loader2 className="animate-spin" />}
-      {children}
+      {/* Pending: the label stays (transparent, still read out) so the button keeps its width; a spinner sits on top. */}
+      {pending && <Loader2 aria-hidden className="absolute inset-0 m-auto animate-spin" />}
+      <span className={cn("inline-flex items-center gap-[inherit]", pending && "opacity-0")}>{children}</span>
       {offline && !iconOnly && <CloudOff data-icon="inline-end" aria-hidden />}
       {offline && <span className="sr-only">, {NEEDS_CONNECTION.toLowerCase()}</span>}
     </button>

@@ -16,7 +16,7 @@
  * marking sheet, the course's Today page) instead of a dead end. Online it changes nothing.
  */
 
-import NextLink from "next/link";
+import NextLink, { useLinkStatus } from "next/link";
 import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
 import { CloudOff } from "lucide-react";
 import { toast } from "sonner";
@@ -85,6 +85,16 @@ function notSaved(href: Href, pages: ReadonlySet<string>): boolean {
   return key === null || !pages.has(key);
 }
 
+/**
+ * Inside every link: a hidden marker of whether its page is on the way (`useLinkStatus` must be
+ * used in a descendant of the Link). The CSS in materials.css styles the link from it, so a slow
+ * navigation shows at the place that was clicked, without a layout shift.
+ */
+function PendingMarker() {
+  const { pending } = useLinkStatus();
+  return <span hidden data-link-pending={pending ? "true" : undefined} />;
+}
+
 export default function Link({ className, onClick, children, href, offlineFallback, ...props }: ComponentProps<typeof NextLink> & { offlineFallback?: string | readonly string[] }) {
   const status = useConnectionStatus();
   const offline = status !== "online";
@@ -114,6 +124,7 @@ export default function Link({ className, onClick, children, href, offlineFallba
       }}
     >
       {children}
+      <PendingMarker />
       {unavailable && (
         <>
           <CloudOff className="ml-1 inline size-3 align-[-0.125em]" aria-hidden />

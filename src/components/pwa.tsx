@@ -2,7 +2,7 @@
 
 import { trackFeature } from "@/lib/analytics";
 import { useEffect, useState } from "react";
-import { BellRing, Download, X } from "lucide-react";
+import { BellRing, Download } from "lucide-react";
 import { toast } from "sonner";
 import { subscribePushAction, unsubscribePushAction } from "@/app/actions/push";
 import { Button } from "@/components/ui/button";
@@ -143,24 +143,16 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-// Storage keys keep their pre-Uniflow names, so dismissed hints stay dismissed.
-const DISMISS_KEY = "slotty.install-hint.dismissed";
-
-function readDismissed() {
-  try {
-    return localStorage.getItem(DISMISS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+const IOS_HELP = "install-help";
 
 /**
- * "Install Uniflow" on the dashboard: uses the browser's install prompt where
- * available, and explains Add to Home Screen on iOS (needed there for push).
+ * "Install app" in the top bar: one small key instead of a banner over the page. It shows only
+ * where installing is possible and Uniflow isn't installed yet: the browser's install prompt
+ * where there is one, and on iPhone and iPad a short note on Add to Home Screen (needed there for
+ * push), in a native popover. Nothing renders on the server, so the bar never shifts.
  */
-export function InstallHint() {
+export function InstallButton() {
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
-  const [dismissed, setDismissed] = useState(true);
   const [ios, setIos] = useState(false);
 
   useEffect(() => {
@@ -170,47 +162,46 @@ export function InstallHint() {
       e.preventDefault();
       setPrompt(e as InstallPromptEvent);
     };
+    const onInstalled = () => setPrompt(null);
     window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
     // Reading browser-only state after mount keeps server and client HTML identical.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIos(/iPad|iPhone|iPod/.test(navigator.userAgent));
-    setDismissed(readDismissed());
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
   }, []);
 
-  if (dismissed || (!prompt && !ios)) return null;
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISS_KEY, "1");
-    } catch {}
-  };
+  if (prompt) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={async () => {
+          await prompt.prompt();
+          await prompt.userChoice;
+          setPrompt(null);
+        }}
+      >
+        <Download /> Install app
+      </Button>
+    );
+  }
+  if (!ios) return null;
   return (
-    <div className="flex items-start gap-3 rounded-xl border bg-card p-4 text-sm">
-      <Download className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-      <div className="flex-1 space-y-2">
-        <p className="font-medium">Install Uniflow on this device</p>
-        <p className="text-muted-foreground">
-          Open it like an app, see the demo details you&apos;ve opened even offline, and get reminders as notifications.
-          {ios && !prompt && " On iPhone or iPad: tap the Share button, then “Add to Home Screen”."}
+    <>
+      <Button variant="ghost" size="sm" popoverTarget={IOS_HELP}>
+        <Download /> Install app
+      </Button>
+      <div id={IOS_HELP} popover="auto" className="motion-pop fixed inset-auto top-14 right-3 m-0 w-72 rounded-card bg-popover p-4 text-sm text-foreground material-panel">
+        <p className="type-key">Add Uniflow to your Home Screen</p>
+        <p className="mt-1 text-muted-foreground">
+          Tap Share, then “Add to Home Screen”. It opens like an app, keeps the demos you&apos;ve opened offline, and can send reminders.
         </p>
-        {prompt && (
-          <Button
-            size="sm"
-            onClick={async () => {
-              await prompt.prompt();
-              await prompt.userChoice;
-              setPrompt(null);
-            }}
-          >
-            Install
-          </Button>
-        )}
       </div>
-      <button type="button" onClick={dismiss} aria-label="Dismiss" className="rounded p-1 text-muted-foreground hover:text-foreground">
-        <X className="size-4" />
-      </button>
-    </div>
+    </>
   );
 }
 
@@ -321,7 +312,7 @@ export function PushPrompt({ publicKey }: { publicKey: string | null }) {
   if (dismissed || state !== "off") return null;
   return (
     <div className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
-      <BellRing className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <BellRing className="mt-0.5 size-4 shrink-0 text-primary-text" aria-hidden />
       <div className="flex-1 space-y-2">
         <p>Get your demo reminders and any changes as notifications on this device?</p>
         <p className="text-xs text-muted-foreground">They need a connection when they&apos;re sent. For a reminder that works offline, add the demo to your calendar.</p>

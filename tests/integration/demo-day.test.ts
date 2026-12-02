@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db";
 import { bookSlot, markAttendance } from "@/server/services/bookings";
 import { myRoleKinds } from "@/server/services/courses";
@@ -7,6 +7,19 @@ import { addAvailability } from "@/server/services/slots";
 import { enroll, inHours, makeUser, resetDb, setupCourse } from "./helpers";
 
 beforeEach(resetDb);
+
+/*
+ * The slots start 48 h from "now" and these tests look at one UTC day. Run late in the UTC day,
+ * a slot 15 minutes or 3 hours later fell on the next day and the counts were wrong, so the
+ * clock is pinned to mid-morning UTC (only Date: timers and I/O run normally).
+ */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${new Date().toISOString().slice(0, 10)}T10:00:00Z`));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10); // courses in these tests use UTC
 

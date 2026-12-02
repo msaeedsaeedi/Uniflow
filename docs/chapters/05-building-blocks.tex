@@ -19,7 +19,8 @@ database, and so that every change to data goes through a service that checks wh
   \midrule
   \endhead
   Pages and components & \src{src/app}, \src{src/components} & Server-rendered pages (App Router) and client components. Read through services; never write to the database.\\
-  Public pages & \src{src/app/page.tsx}, \src{src/components/landing}, \src{src/components/public}, \src{src/app/(auth)}, \src{src/app/privacy}, \src{src/lib/site.ts} & The landing page for signed-out visitors (signed-in users are redirected home), the sign-in, password-reset and invite pages, and the privacy notice. Static content: no service calls besides reading the session. The landing page has its own design, scoped to a \code{data-theme="uniflow-landing"} wrapper (\src{src/components/landing/landing.css}; Mona Sans and Martian Mono loaded only there), so nothing reaches the app's theme. Its pictures of the product are HTML, CSS and one small WebGL shader; a few client components play its animations, and without JavaScript or with reduced motion everything shows in its final state (ADR-020). The sign-in, reset, invite and privacy pages share the landing theme through \code{PublicShell} (\src{src/components/public}; ADR-028): the same wrapper, fonts, footer and hero shader, a header with \ui{How it works}, \code{PublicSubmit} (the hero's amber pill as the submit button), and \src{public.css}, which maps the app's colour tokens to the landing palette and restyles cards and fields, so the forms keep the app's own components and behaviour. \src{src/lib/site.ts} holds the support address, the institution, the maker credit and the source link.\\
+  Public pages & \src{src/app/page.tsx}, \src{src/components/landing}, \src{src/components/public}, \src{src/app/(auth)}, \src{src/app/privacy}, \src{src/lib/site.ts} & The landing page for signed-out visitors (signed-in users are redirected home), the sign-in, password-reset and invite pages, and the privacy notice. Static content: no service calls besides reading the session. The landing page keeps its own layout and motion, scoped to a \code{data-theme="uniflow-landing"} wrapper (\src{src/components/landing/landing.css}); its colours come from the shared primitives and its fonts are the app's (\cref{sec:design-system}, ADR-041). Its pictures of the product are HTML, CSS and one small WebGL shader; a few client components play its animations, and without JavaScript or with reduced motion everything shows in its final state (ADR-020). The sign-in, reset, invite and privacy pages share the landing theme through \code{PublicShell} (\src{src/components/public}; ADR-028): the same wrapper, fonts, footer and hero shader, a header with \ui{How it works}, \code{PublicSubmit} (the hero's amber pill as the submit button), and \src{public.css}, which maps the app's colour tokens to the landing palette and restyles cards and fields, so the forms keep the app's own components and behaviour. \src{src/lib/site.ts} holds the support address, the institution, the maker credit and the source link.\\
+  Design system and shell & \src{src/styles}, \src{src/components/ui}, \src{src/components/layout}, \src{src/components/shell} & Tokens, materials, the components every page is built from, and the signed-in app's frame (\cref{sec:design-system}). Server components except the few leaves that need the browser.\\
   Server Actions & \src{src/app/actions} & Form and button handlers. Each wraps a service call in \code{run()} (\src{src/server/action-utils.ts}), which refreshes the page and returns \code{{ok, message|error}} to \code{<ActionForm>}.\\
   Services & \src{src/server/services} & One module per area (bookings, slots, evaluations, \dots). Each operation takes an \code{Actor}, checks access itself, enforces rules with \code{assertRule}, writes inside one transaction, and queues notifications and audit entries in that same transaction.\\
   Domain & \src{src/domain} & Pure functions: booking rules, slot generation, evaluation transitions, roster parsing, calendar files, the admin Pipeline's stages and follow-up emails. Return a \code{RuleResult} whose message is shown to the user. No I/O.\\
@@ -42,11 +43,145 @@ database, and so that every change to data goes through a service that checks wh
   surfaces as a generic error.
 \end{brule}
 
+\section{Design system}\label{sec:design-system}
+The signed-in app is built from one design system that carries the landing page's departure
+board into everyday screens (issue \#214, part of \#58; ADR-041). Pages compose its pieces
+instead of styling themselves, so a later screen redesign changes layout, never colour.
+\cref{tab:ds-files} lists where each part lives; \route{/dev/ui} (development and the e2e
+server only) shows every piece in every state, in both schemes side by side, and is where the
+accessibility checks start.
+
+\begin{xltabular}{\linewidth}{@{}P{42mm} L@{}}
+  \caption{Where the design system lives.}\label{tab:ds-files}\\
+  \toprule
+  \thead{File} & \thead{What}\\
+  \midrule
+  \endhead
+  \src{src/styles/tokens.css} & Colour primitives, semantic tokens, material colours, control heights, radii, motion durations; scheme switching.\\
+  \src{src/styles/materials.css} & The landing's surfaces and motion as Tailwind utilities (\code{material-*}, \code{motion-*}, \code{mono-caps}, \code{flap-cell}).\\
+  \src{src/styles/fonts.ts} & Mona Sans and Martian Mono (\code{next/font}, self-hosted, size-adjusted fallbacks).\\
+  \src{src/components/ui} & Button, fields, Card, Badge, Alert, \code{Flap}, \code{Mono}, \code{TimeText}, \dots\\
+  \src{src/components/layout} & \code{PageHeader}, \code{EmptyState}, \code{Section}, \code{List}, \code{Row}.\\
+  \src{src/components/shell} & \code{AppShell}, \code{NavLink}, \code{UnreadCount}.\\
+  \bottomrule
+\end{xltabular}
+
+\paragraph{Principles} Applied in review, and the reason behind most rules below.
+\begin{itemize}
+  \item \textbf{One amber action per view} (Hick's law; ADR-020's ``amber is the one action'').
+    Everything else is a neutral key or ghost. Green only means done, red only blocked; info
+    and warning are quieter so they never compete with the action.
+  \item \textbf{Targets sized for the pointer} (Fitts's law; WCAG 2.5.8): controls share one
+    height, compact for a mouse and at least 44\,px on touch. Navigation sits at the screen edge
+    on desktop and under the thumb on phones; whole list rows are the target.
+  \item \textbf{Calm density}: 14\,px text, hierarchy from weight, size and light, not borders
+    and colour; mono only for times, codes and statuses.
+  \item \textbf{Few words}: a heading names the task; detail sits behind a tap.
+  \item \textbf{Light from above}: surfaces are lit, not flat; hover changes light, never
+    position; a press sinks in.
+\end{itemize}
+
+\paragraph{Tokens} Three tiers in \src{tokens.css}. \emph{Primitives} (\code{--p-*}) are raw
+colours: the dark set is the landing's board, the light set the same warm neutrals on paper.
+\emph{Semantic tokens} say what a colour is for (\code{--background}, \code{--card},
+\code{--surface-2}, \code{--foreground}, \code{--muted-foreground}, \code{--text-3},
+\code{--border}, \code{--input}, \code{--primary}, \code{--primary-text}, \code{--focus},
+\code{--success}, \code{--destructive}, \code{--warning}, \code{--info}, \code{--offline});
+shadcn's names are kept, so the components read them unchanged. Each is one
+\code{light-dark()} line. Every text token is at least 4.5:1 and every UI token (field edge,
+focus ring) at least 3:1 on background, card and surface in both schemes; the ratios sit next to
+each primitive. Amber is a fill with dark ink in both schemes, but as text, icon or focus ring
+on paper it uses a darker amber (\code{--primary-text}, \code{--focus}), since \code{\#ffb224} on
+paper is only 1.7:1. Components use \code{text-primary-text}, never \code{text-primary}.
+
+\paragraph{Schemes} With no choice the device decides (\code{color-scheme: light dark}). A choice in
+Account (System, Light, Dark) is a cookie, \code{uniflow-scheme}, for that device only; the app
+layout renders it as a hidden \code{data-scheme} marker that \code{:root:has()} lifts to the whole
+page, so toasts and menus follow. It is server-rendered: no inline script, no flash, no layout
+shift. Landing and public pages are dark only. Tailwind's CSS pipeline resolves
+\code{light-dark()} where a token is declared, so the semantic tokens are declared again on
+\code{.scheme-light} and \code{.scheme-dark} for panels that set their own scheme (\route{/dev/ui}).
+\code{dark:} utilities follow the same rules; new code uses tokens instead.
+
+\paragraph{Materials} The landing's surfaces, from \src{landing.css}, as utilities with colours
+from tokens: \code{material-primary} (the amber key: lit edge, darker bottom, faint glow, a sheen
+once per hover), \code{material-key} (every other key), \code{material-panel} (a card),
+\code{material-board} (the one raised panel a screen is about), \code{material-inset} (quiet
+groups, empty states), \code{material-field} (recessed fields with a thin amber focus edge),
+\code{material-grain} (one faint film-grain layer over the whole app, strength \code{--grain}),
+\code{material-haze} (the hero's warm light, frozen: the shader's look without its GPU cost),
+\code{mono-caps} (the board's voice) and \code{flap-cell} (split-flap cells).
+
+\paragraph{Components} Built on the materials, each with every state:
+\begin{itemize}
+  \item \textbf{Button}: \code{primary}, \code{secondary}, \code{ghost}, \code{danger}, \code{link}
+    (\code{default}, \code{outline}, \code{destructive} are the older names, kept until each
+    screen moves). Pills, like the landing's. A business-rule \code{disabled} is flat and quiet;
+    pending keeps the look and puts a spinner over the label, which stays (transparent, still read
+    out) so the width doesn't change; offline (\cref{sec:component-states}) keeps its dashed edge.
+  \item \textbf{Fields} (Input, Textarea, Select, Checkbox): recessed, 10\,px corners, 16\,px text on
+    touch so iOS doesn't zoom; invalid from \code{aria-invalid}, which \code{FormField} sets.
+  \item \textbf{Card}: \code{panel}, \code{board}, \code{inset}, with the board's anatomy: title,
+    \code{CardMeta} (mono caps: ``CS 2001 · TUE 24 NOV''), content, and a footer strip for the
+    outcome or the rules.
+  \item \textbf{Badge} and \code{StatusBadge}: the landing's chips, a pill outline in mono caps,
+    tinted by tone; the label always says the state in words.
+  \item \textbf{Alert}: a row with a 2\,px bar of its tone (the landing marks ``your'' slot the
+    same way). Errors and warnings are announced (\code{role="alert"}), successes politely,
+    info is plain content.
+  \item \textbf{Flap}: split-flap cells for the one time or status a view is about. Static (no
+    script, no shift); screen readers hear the text once.
+\end{itemize}
+
+\paragraph{Layout} \code{PageHeader} (way back, mono meta line, title, at most one line of
+description, actions), \code{Section} (a quiet mono label over content, labelled for screen
+readers), \code{List} and \code{Row} (the board's hairline rows; the whole row is the link, state
+or time on the right, \code{mine} marks the user's own with a green bar), \code{EmptyState}.
+
+\paragraph{App shell} \code{AppShell} (\src{src/components/shell/app-shell.tsx}) frames every
+signed-in page and is a server component. Desktop: a sidebar with the wordmark, the
+role's places (Home, Demo day, My demos; Administration or Platform for those accounts), the
+user's courses by code (teaching, then studying; up to 8, then \ui{All courses}) from
+\code{listNavCourses}, which reads only those columns because it runs on every page, and the
+account menu. A slim top bar holds the connection indicator, \ui{Install app}, feedback and, on
+desktop, the notifications bell in the corner; each is rendered once, since they hold listeners
+and announce changes. Phones: the same top bar and a bottom bar with labelled icons (the role's
+places, Notifications, More); \ui{More} opens a sheet with courses, Account and Sign out. Menus
+are native popovers (\code{popover}): Escape, a click outside and focus return need no script.
+Client code is only the leaves that need the browser: \code{NavLink} (marks the current page;
+layouts don't re-render on navigation), \code{UnreadCount} (one poller for every place the
+count shows, \cref{sec:live-polling}), and the existing connection, install, feedback and
+sign-out components. A skip link is the first stop for the keyboard and moves focus to
+\code{main}. A slow navigation shows where it was clicked: every \code{AppLink} carries
+\code{useLinkStatus}, and the link a page is on its way for gets a band of light sweeping across it
+after 120\,ms (dimmed under reduced motion), with no layout shift. There is no route-level
+\code{loading.tsx}: it would stream the shell before the page, and \code{OfflineOwner} in the
+shell would then upload a marking draft before the sheet that owns it had mounted and locked it,
+so the sheet's own save would conflict (an e2e test caught it).
+
+\paragraph{Micro-interactions} Short and only where they explain something: menus
+lift in and the More sheet slides up (and back), flap cells settle once left to right, rows lift
+their light on hover and darken on press with the chevron nudging, a trailing arrow nudges on
+hover. All transform and opacity (no layout, so no layout shift), under 200\,ms, CSS only, and
+off under reduced motion. There is no page-enter animation: it needs a route template, which
+remounts the whole page on every navigation and refresh, and the marking sheet's offline drafts
+must not be picked up twice.
+
+\begin{brule}{UI-1}
+  Colours come from semantic tokens. A raw Tailwind palette class (\code{bg-amber-50},
+  \code{text-emerald-800}) fails lint (\code{uniflow/no-raw-palette}, \src{eslint.config.mjs});
+  screens not yet moved to the design system are listed there and leave the list as they move.
+\end{brule}
+\begin{brule}{UI-2}
+  The app shell and pages stay server components; client code is limited to leaves that need
+  the browser (current path, live counts, device state, dialogs).
+\end{brule}
+
 \section{Component states: connection and sync}\label{sec:component-states}
 Interaction states (hover, focus, pressed, open, invalid, loading, \dots) say how someone is using a
 control. Whether the control can work without the server is a second, independent dimension: a
 button can be hovered \emph{and} offline. It is built from three parts (\#161, ADR-038; the agreed
-design is step~4 on \#160). This is the reference for the screen redesign (\#58).
+design is step~4 on \#160). The design system (\cref{sec:design-system}) styles these states from the same data attributes.
 
 \paragraph{Connection status} \code{useConnectionStatus()} / \code{useConnection()}
 (\src{src/components/connection.tsx}), also set on the page root as
