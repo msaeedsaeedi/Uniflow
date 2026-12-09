@@ -39,6 +39,8 @@ export async function adminCreateCourseFor(admin: Page, code: string, instructor
   await admin.getByLabel("Instructor or TA email").fill(instructorEmail);
   await admin.getByLabel("Their role").selectOption("INSTRUCTOR");
   await admin.getByRole("button", { name: "Create course" }).click();
+  // Search only once the course exists: a search sent first lists the courses without it.
+  await expect(admin.getByText(new RegExp(`^${code} created and handed to`))).toBeVisible();
   await admin.getByRole("search").getByLabel("Search courses").fill(code);
   await admin.getByRole("search").getByLabel("Search courses").press("Enter");
   // Admins don't open courses (ADR-040): the id comes from the course card's own forms.
