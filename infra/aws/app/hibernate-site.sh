@@ -32,13 +32,16 @@ if [[ $bucket == - ]]; then
   trap '[[ -z ${cid:-} ]] || docker rm "$cid" >/dev/null' EXIT
 else
   out=$(mktemp -d)
-  trap 'rm -rf "$out"; [[ -z ${cid:-} ]] || docker rm "$cid" >/dev/null' EXIT
+  trap 'rm -rf "$out" "${DOCKER_CONFIG:-/nonexistent}"; [[ -z ${cid:-} ]] || docker rm "$cid" >/dev/null' EXIT
 fi
 echo "building in $out"
 
 # ── Static files from the release image ──
 registry=${image%%/*}
 if [[ $registry == *.dkr.ecr.*.amazonaws.com ]]; then
+  # A throwaway login: no credential helper (Docker Desktop's can refuse it) and nothing kept.
+  DOCKER_CONFIG=$(mktemp -d)
+  export DOCKER_CONFIG
   aws "${aws_args[@]}" ecr get-login-password --region "$(cut -d. -f4 <<<"$registry")" |
     docker login --username AWS --password-stdin "$registry" >/dev/null
   docker pull --quiet --platform "$platform" "$image" >/dev/null
