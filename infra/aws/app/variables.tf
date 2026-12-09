@@ -192,3 +192,29 @@ variable "vapid_private_key" {
   default   = ""
   sensitive = true
 }
+
+# ── Hibernation between semesters (docs ch. 10, ADR-042) ──
+
+variable "hibernate" {
+  description = "true between semesters: no tasks, no NAT instance, the database deleted with a final snapshot, and CloudFront serves the frozen landing page from S3. Turn deletion protection off in an apply before."
+  type        = bool
+  default     = false
+}
+
+variable "db_deletion_protection" {
+  description = "Set false in its own apply right before hibernating (an instance with protection on can't be deleted), true again after resuming."
+  type        = bool
+  default     = true
+}
+
+variable "db_final_snapshot" {
+  description = "Name of the snapshot RDS takes when the instance is deleted (e.g. \"uniflow-hibernate-20261209\"). Must not exist yet. Null: \"<name>-final\"."
+  type        = string
+  default     = null
+}
+
+variable "db_restore_snapshot" {
+  description = "Snapshot to create the instance from when it is (re)created on resume. Only read at creation."
+  type        = string
+  default     = null
+}

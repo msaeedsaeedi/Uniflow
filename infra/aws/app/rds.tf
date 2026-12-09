@@ -1,5 +1,8 @@
 # PostgreSQL 17 on RDS. Private subnets only, encrypted, TLS required, 7 days of point-in-time
 # recovery. No RDS Proxy: the worker relies on LISTEN/NOTIFY, which needs a direct session.
+# Hibernation (var.hibernate) deletes the instance with a final snapshot: a stopped instance starts
+# again by itself after 7 days. Resuming recreates it from var.db_restore_snapshot under the same
+# identifier, so its address, and with it DATABASE_URL, comes back unchanged.
 
 resource "random_password" "db" {
   length  = 32
@@ -32,16 +35,24 @@ resource "aws_db_parameter_group" "main" {
   }
 }
 
+moved {
+  from = aws_db_instance.main
+  to   = aws_db_instance.main[0]
+}
+
 resource "aws_db_instance" "main" {
+  count          = var.hibernate ? 0 : 1
   identifier     = local.name
   engine         = "postgres"
   engine_version = "17"
   instance_class = var.db_instance_class
 
-  db_name  = var.db_name
-  username = var.db_name
-  password = random_password.db.result
-  port     = 5432
+  # A restored instance takes its database and user from the snapshot.
+  snapshot_identifier = var.db_restore_snapshot
+  db_name             = var.db_restore_snapshot == null ? var.db_name : null
+  username            = var.db_restore_snapshot == null ? var.db_name : null
+  password            = random_password.db.result
+  port                = 5432
 
   allocated_storage     = var.db_storage_gb
   max_allocated_storage = var.db_max_storage_gb
@@ -59,13 +70,14 @@ resource "aws_db_instance" "main" {
   maintenance_window         = "sun:08:00-sun:08:45"
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
-  deletion_protection        = true
+  deletion_protection        = var.db_deletion_protection
   skip_final_snapshot        = false
-  final_snapshot_identifier  = "${local.name}-final"
+  final_snapshot_identifier  = coalesce(var.db_final_snapshot, "${local.name}-final")
   apply_immediately          = false
 
   lifecycle {
-    # Minor versions are upgraded by RDS in the maintenance window.
-    ignore_changes = [engine_version]
+    # Minor versions are upgraded by RDS in the maintenance window. The snapshot only matters at
+    # creation; changing it later must not replace the instance.
+    ignore_changes = [engine_version, snapshot_identifier, db_name, username]
   }
 }

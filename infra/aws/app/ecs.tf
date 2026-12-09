@@ -48,6 +48,8 @@ resource "aws_cloudwatch_log_group" "task" {
 
 locals {
   image = "${aws_ecr_repository.app.repository_url}:${var.image_tag}"
+  # Tasks run once launched, and not while hibernated.
+  running = var.launch && !var.hibernate
 
   common_env = [
     { name = "APP_URL", value = local.app_url },
@@ -181,7 +183,7 @@ resource "aws_ecs_service" "web" {
   name                               = "web"
   cluster                            = aws_ecs_cluster.main.id
   task_definition                    = aws_ecs_task_definition.web.arn
-  desired_count                      = var.launch ? var.web_min : 0
+  desired_count                      = local.running ? var.web_min : 0
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
   enable_execute_command             = var.enable_exec
@@ -216,7 +218,7 @@ resource "aws_ecs_service" "web" {
   }
 
   lifecycle {
-    # CI owns the running revision; autoscaling owns the count.
+    # CI owns the running revision; autoscaling owns the count (and takes it to 0 when hibernated).
     ignore_changes = [task_definition, desired_count]
   }
 
@@ -227,7 +229,7 @@ resource "aws_ecs_service" "worker" {
   name                               = "worker"
   cluster                            = aws_ecs_cluster.main.id
   task_definition                    = aws_ecs_task_definition.worker.arn
-  desired_count                      = var.launch ? 1 : 0
+  desired_count                      = local.running ? 1 : 0
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 100
   enable_execute_command             = var.enable_exec
@@ -262,8 +264,8 @@ resource "aws_appautoscaling_target" "web" {
   service_namespace  = "ecs"
   resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.web.name}"
   scalable_dimension = "ecs:service:DesiredCount"
-  min_capacity       = var.launch ? var.web_min : 0
-  max_capacity       = var.launch ? var.web_max : 0
+  min_capacity       = local.running ? var.web_min : 0
+  max_capacity       = local.running ? var.web_max : 0
 }
 
 resource "aws_appautoscaling_policy" "web_cpu" {

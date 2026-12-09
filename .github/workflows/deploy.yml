@@ -7,6 +7,7 @@
 # go back to an older one in an emergency; a revert PR into master is the normal way back.
 # Repository variables (Settings → Secrets and variables → Actions → Variables) come from
 # `terraform output github_actions_variables` in infra/aws/app; until they're set, nothing runs.
+# HIBERNATED=true (set while production is hibernated between semesters) makes every deploy fail.
 name: Deploy
 
 on:
@@ -50,6 +51,13 @@ jobs:
     outputs:
       release: ${{ steps.release.outputs.release }}
     steps:
+      # Between semesters production is hibernated (docs ch. 10): no database or tasks to deploy to.
+      # Resume it first, then clear the repository variable HIBERNATED.
+      - name: Production is running?
+        if: vars.HIBERNATED == 'true'
+        run: |
+          echo "::error::Production is hibernated (repository variable HIBERNATED). Resume it (docs ch. 10), then clear HIBERNATED and re-run this deploy."; exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

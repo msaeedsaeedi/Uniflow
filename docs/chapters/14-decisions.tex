@@ -732,3 +732,26 @@ Add one for every deliberate trade-off.
    static haze keeps the look), grain on the canvas only (panels looked pasted on).}
   {Browser support data shows real users on browsers without \code{light-dark()}, or a second
    brand or institution theme is needed.}
+
+\adr{042}{Hibernate production between semesters: snapshot, delete, serve a frozen landing}{2026-12-09}{Accepted}
+  {Uniflow is used during the semester only. Between semesters production still cost about
+   \$45 a month of the account's credits (\cref{ch:cost}) with no users, and the credits and the
+   Free plan run out (ADR-037). The data must survive the break, and the public address should
+   still say what Uniflow is.}
+  {One Terraform switch, \tfvar{hibernate} (\cref{sec:aws-hibernation}): no tasks, no NAT
+   instance, the RDS instance deleted with a named final snapshot and recreated from it under
+   the same identifier on resume, so the database URLs come back unchanged; CloudFront serves a
+   frozen copy of the landing and privacy pages from a private S3 bucket, with a paused page
+   (503) for every other path; deploys refuse to run (\code{HIBERNATED}). An offline
+   \code{pg\_dump} is kept next to the snapshot. About \$3 a month while hibernated.}
+  {Resuming takes about 30 minutes (a restore and a plan to review), and the point-in-time
+   history before the hibernation is gone: only the snapshot and the dump remain. Nothing can be
+   released while hibernated. The frozen pages don't change until the next hibernation.
+   Rejected: stopping the instance (RDS starts it again after 7 days), Aurora Serverless~v2
+   scaling to zero (a new engine and a migration for a seasonal saving), a hand-written holding
+   page only (the address would stop explaining Uniflow to the staff it is meant to reach),
+   Cloudflare Pages (DNS, certificate and mail records would move out of Route~53), and
+   destroying the whole stack (a full rebuild, new DNS delegation and certificate each
+   semester).}
+  {Uniflow is used between semesters (summer courses, more than one institution), or the
+   restore time becomes a problem.}

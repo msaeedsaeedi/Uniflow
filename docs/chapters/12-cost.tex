@@ -67,6 +67,14 @@ discount of about 70\,\%.
   CloudFront's free allowance. It stays inside the lines above.
 \end{note}
 
+\begin{note}
+  Hibernated between semesters (\cref{sec:aws-hibernation}, ADR-042), production costs about
+  \$3 a month instead of the total above: Route~53's two hosted zones (\$1), the alerts KMS key
+  (\$1), ECR images (\$0.90), the database snapshot (the data in it, well under 1 GB, at
+  \$0.095 per GB-month) and the paused site in S3 (cents). Fargate, RDS, the NAT instance and its
+  public IPv4 stop; CloudFront, API Gateway and Cloud Map have no traffic to charge for.
+\end{note}
+
 \section{Growth}
 Each step is a variable change in \src{infra/aws/app/variables.tf} (some also need an SCP
 change in \src{infra/aws/org/scp.tf}):

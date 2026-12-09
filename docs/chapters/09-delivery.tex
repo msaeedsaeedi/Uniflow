@@ -68,6 +68,9 @@ must equal the tag, on a commit on \code{master}. The second migrates and rolls 
 only once \route{/health} reports the new version, creates the tag and publishes the GitHub
 Release with generated notes (a pre-release for a version with a suffix such as
 \code{-beta.1}). A tag therefore always means ``this went live''; a failed rollout leaves none.
+While production is hibernated between semesters (\cref{sec:aws-hibernation}), the repository
+variable \code{HIBERNATED} is \code{true} and the first job fails at once with a message to resume
+first; nothing is built or deployed.
 
 \subsection{Branches, releases and versions}\label{sec:releases}
 Two long-lived branches (ADR-027). \code{dev}, the default branch, is where work integrates:
