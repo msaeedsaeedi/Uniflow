@@ -72,3 +72,4 @@ infra/aws/**/*.secret.tfvars
 
 # Built from src/sw by `bun run sw:build` (part of build and dev; #188).
 /public/sw.js
+infra/aws/app/paused-site/

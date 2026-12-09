@@ -216,6 +216,64 @@ snapshot (cost: cents).
 Repeat the drill after a database size or engine change, and at least once a term. The copy stays
 in the same account and region as production; a copy elsewhere is issue \#39.
 
+\subsection{Hibernate between semesters}\label{sec:ops-hibernate}
+When the semester is over and nobody uses Uniflow (\cref{sec:aws-hibernation}, ADR-042). Every
+AWS command uses \code{--profile uniflow --region ap-southeast-2}; every apply is planned and the
+plan reviewed first. \code{<date>} is today as \code{YYYYMMDD}.
+\begin{enumerate}
+  \item \textbf{Nothing waiting.} Through the tunnel (\emph{Reach the database}), check the outboxes:
+\begin{lstlisting}[language=SQL]
+SELECT status, count(*), max("sendAfter") FROM "EmailOutbox" GROUP BY 1;
+SELECT status, count(*) FROM "PushMessage" GROUP BY 1;
+\end{lstlisting}
+    Nothing should be \code{PENDING}. Anything still pending is sent when Uniflow resumes, months
+    late: let the worker finish it, or mark it failed.
+  \item \textbf{An offline copy.} While the tunnel is open, dump the database to a file outside the
+    repository and check it reads back:
+\begin{lstlisting}[language=bash]
+pg_dump -Fc --no-owner --no-privileges -d "<DATABASE_URL with host localhost, port 15432>" \
+  -f uniflow-<date>.dump
+pg_restore --list uniflow-<date>.dump | tail -n 3
+\end{lstlisting}
+    Keep it encrypted, outside AWS, until the next semester runs (it holds personal data, ch.~11).
+  \item \textbf{The frozen site.} With the app still up, build the copy and upload it (the image is
+    the live release's, the bucket is output \code{paused\_bucket}):
+\begin{lstlisting}[language=bash]
+infra/aws/app/hibernate-site.sh https://uniflow.msaeedsaeedi.com \
+  <ecr repository url>:<commit of the live release> <paused bucket> uniflow
+\end{lstlisting}
+  \item \textbf{Block deploys}: set the repository variable \code{HIBERNATED} to \code{true}.
+  \item \textbf{Deletion protection off}: \tfvar{db_deletion_protection = false} in
+    \src{deployments/uniflow.tfvars}, then \code{infra/aws/app/tf.sh uniflow plan -out=off.tfplan}
+    (one change, the instance) and apply it.
+  \item \textbf{Hibernate}: \tfvar{hibernate = true} and
+    \tfvar{db_final_snapshot = "uniflow-hibernate-<date>"}, then plan. Expect the instance, NAT
+    instance, its route and the database and NAT alarms destroyed, the services and autoscaling at
+    0, the distribution's origin changed and the two database URLs updated. Apply it: RDS takes
+    the snapshot first (about 10 minutes).
+  \item \textbf{Check}: the snapshot is \code{available}
+    (\code{aws rds describe-db-snapshots --db-snapshot-identifier uniflow-hibernate-<date>}),
+    \route{/} and \route{/privacy} show the landing and privacy pages, \route{/login} shows the
+    paused page, and no tasks run. Commit the tfvars change through a pull request.
+\end{enumerate}
+
+\subsection{Resume for a new semester}\label{sec:ops-resume}
+\begin{enumerate}
+  \item Check the account is still on a plan that can run production
+    (\code{aws freetier get-account-plan-state}, \cref{sec:ops-standalone}).
+  \item In \src{deployments/uniflow.tfvars}: \tfvar{hibernate = false},
+    \tfvar{db_restore_snapshot = "uniflow-hibernate-<date>"}, \tfvar{db_deletion_protection = true}.
+    Plan: the instance created from the snapshot, the NAT instance and route, the alarms, the
+    services and autoscaling back to their counts, the origin back to API Gateway, the database
+    URLs back to the instance's address. Apply it: the restore takes about 20 minutes, then the
+    services start on the release that ran before.
+  \item Check \route{/health} reports that release and sign in. Clear \code{HIBERNATED}, so the
+    next release deploys. Commit the tfvars change through a pull request; leave
+    \tfvar{db_restore_snapshot} set (it is read only when the instance is created).
+  \item Keep the snapshot and the offline dump until the semester has run a few weeks, then
+    delete them.
+\end{enumerate}
+
 \subsection{Someone can't sign in: ``Too many failed sign-ins''}
 The account (or their network) hit the sign-in limit (\cref{ch:rules}, ADR-026). The wait ends by
 itself within 15 minutes. To lift it at once, send them a reset from \route{/admin/users/[id]}

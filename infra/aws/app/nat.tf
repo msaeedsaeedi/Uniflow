@@ -2,6 +2,7 @@
 # with its public IPv4, instead of about $33 + $0.045/GB for a managed NAT Gateway.
 # It's a single instance: EC2 automatic recovery restarts it on host failure. While it's down,
 # running tasks keep serving users but can't send email or pull images.
+# Hibernation (var.hibernate) removes the instance and its route; nothing runs that needs egress.
 
 resource "aws_security_group" "nat" {
   name        = "${local.name}-nat"
@@ -45,7 +46,7 @@ resource "aws_iam_instance_profile" "nat" {
 }
 
 resource "aws_instance" "nat" {
-  count                       = var.nat_mode == "instance" ? 1 : 0
+  count                       = var.nat_mode == "instance" && !var.hibernate ? 1 : 0
   ami                         = var.nat_ami_id
   instance_type               = var.nat_instance_type
   subnet_id                   = aws_subnet.public[0].id
@@ -72,7 +73,7 @@ resource "aws_instance" "nat" {
 }
 
 resource "aws_route" "app_default_instance" {
-  count                  = var.nat_mode == "instance" ? 1 : 0
+  count                  = length(aws_instance.nat)
   route_table_id         = aws_route_table.app.id
   destination_cidr_block = "0.0.0.0/0"
   network_interface_id   = aws_instance.nat[0].primary_network_interface_id
@@ -86,14 +87,14 @@ resource "aws_eip" "nat" {
 }
 
 resource "aws_nat_gateway" "main" {
-  count         = var.nat_mode == "gateway" ? 1 : 0
+  count         = var.nat_mode == "gateway" && !var.hibernate ? 1 : 0
   allocation_id = aws_eip.nat[0].id
   subnet_id     = aws_subnet.public[0].id
   depends_on    = [aws_internet_gateway.main]
 }
 
 resource "aws_route" "app_default_gateway" {
-  count                  = var.nat_mode == "gateway" ? 1 : 0
+  count                  = length(aws_nat_gateway.main)
   route_table_id         = aws_route_table.app.id
   destination_cidr_block = "0.0.0.0/0"
   nat_gateway_id         = aws_nat_gateway.main[0].id

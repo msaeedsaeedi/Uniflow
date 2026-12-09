@@ -17,12 +17,12 @@ output "api_endpoint" {
 }
 
 output "db_address" {
-  value = aws_db_instance.main.address
+  value = one(aws_db_instance.main[*].address)
 }
 
 output "nat_instance_id" {
   description = "Target for SSM port forwarding to RDS."
-  value       = var.nat_mode == "instance" ? aws_instance.nat[0].id : null
+  value       = one(aws_instance.nat[*].id)
 }
 
 # Repository variables for .github/workflows/deploy.yml (Settings → Secrets and variables → Actions → Variables).
@@ -36,4 +36,13 @@ output "github_actions_variables" {
     ECS_SECURITY_GROUP  = aws_security_group.worker.id
     APP_URL             = local.app_url
   }
+}
+
+output "paused_bucket" {
+  description = "Where hibernate-site.sh uploads the frozen site."
+  value       = aws_s3_bucket.paused.bucket
+}
+
+output "cloudfront_distribution_id" {
+  value = aws_cloudfront_distribution.main.id
 }

@@ -2,9 +2,12 @@
 # ECS. Terraform generates them, so they also sit in the state file: the state bucket is private
 # and encrypted.
 
+# While hibernated there is no instance; nothing runs to read the URLs, and resuming writes the real
+# address back before the next deploy starts tasks.
 locals {
   ssm_prefix = "/${local.name}"
-  db_base    = "postgres://${var.db_name}:${random_password.db.result}@${aws_db_instance.main.address}:5432/${var.db_name}"
+  db_host    = var.hibernate ? "hibernated.invalid" : aws_db_instance.main[0].address
+  db_base    = "postgres://${var.db_name}:${random_password.db.result}@${local.db_host}:5432/${var.db_name}"
 }
 
 # node-postgres (app and worker): full verification against the RDS CA bundle, which is baked

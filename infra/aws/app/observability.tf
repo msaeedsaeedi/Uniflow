@@ -53,7 +53,7 @@ locals {
 }
 
 resource "aws_cloudwatch_metric_alarm" "service_down" {
-  for_each            = var.launch ? local.ecs_dims : {}
+  for_each            = local.running ? local.ecs_dims : {}
   alarm_name          = "${local.name}-${each.key}-down"
   alarm_description   = "No ${each.key} tasks reporting for 10 minutes."
   namespace           = "AWS/ECS"
@@ -114,10 +114,11 @@ resource "aws_cloudwatch_metric_alarm" "api_5xx" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "db_cpu" {
+  count               = length(aws_db_instance.main)
   alarm_name          = "${local.name}-db-cpu-high"
   namespace           = "AWS/RDS"
   metric_name         = "CPUUtilization"
-  dimensions          = { DBInstanceIdentifier = aws_db_instance.main.identifier }
+  dimensions          = { DBInstanceIdentifier = aws_db_instance.main[0].identifier }
   statistic           = "Average"
   period              = 300
   evaluation_periods  = 3
@@ -127,10 +128,11 @@ resource "aws_cloudwatch_metric_alarm" "db_cpu" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "db_storage" {
+  count               = length(aws_db_instance.main)
   alarm_name          = "${local.name}-db-storage-low"
   namespace           = "AWS/RDS"
   metric_name         = "FreeStorageSpace"
-  dimensions          = { DBInstanceIdentifier = aws_db_instance.main.identifier }
+  dimensions          = { DBInstanceIdentifier = aws_db_instance.main[0].identifier }
   statistic           = "Minimum"
   period              = 300
   evaluation_periods  = 1
@@ -140,10 +142,11 @@ resource "aws_cloudwatch_metric_alarm" "db_storage" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "db_connections" {
+  count               = length(aws_db_instance.main)
   alarm_name          = "${local.name}-db-connections-high"
   namespace           = "AWS/RDS"
   metric_name         = "DatabaseConnections"
-  dimensions          = { DBInstanceIdentifier = aws_db_instance.main.identifier }
+  dimensions          = { DBInstanceIdentifier = aws_db_instance.main[0].identifier }
   statistic           = "Maximum"
   period              = 300
   evaluation_periods  = 2
@@ -153,7 +156,7 @@ resource "aws_cloudwatch_metric_alarm" "db_connections" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "nat_status" {
-  count               = var.nat_mode == "instance" ? 1 : 0
+  count               = length(aws_instance.nat)
   alarm_name          = "${local.name}-nat-status-failed"
   alarm_description   = "NAT instance failing status checks: tasks can't send email or pull images."
   namespace           = "AWS/EC2"
@@ -229,4 +232,19 @@ resource "aws_cloudwatch_metric_alarm" "worker_failures" {
       stat        = "Sum"
     }
   }
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.db_cpu
+  to   = aws_cloudwatch_metric_alarm.db_cpu[0]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.db_storage
+  to   = aws_cloudwatch_metric_alarm.db_storage[0]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.db_connections
+  to   = aws_cloudwatch_metric_alarm.db_connections[0]
 }

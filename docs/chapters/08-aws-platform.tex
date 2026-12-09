@@ -157,6 +157,32 @@ instead points OpenSSL's trust store at the bundle (\envvar{SSL_CERT_FILE}) and 
   demo day's downtime would cost more than about \$14 a month.
 \end{decision}
 
+\section{Hibernation between semesters}\label{sec:aws-hibernation}
+Between semesters nobody uses Uniflow, so production can be put to sleep with one variable,
+\tfvar{hibernate = true} in \src{infra/aws/app/deployments/uniflow.tfvars} (ADR-042; the
+runbook is \cref{sec:ops-hibernate}). Hibernated:
+\begin{itemize}
+  \item web and worker run no tasks (\code{local.running}); the NAT instance and its route are
+    removed;
+  \item the RDS instance is deleted, and RDS takes the final snapshot named by
+    \tfvar{db_final_snapshot} first. A stopped instance would start again by itself after
+    7 days. Deletion protection (\tfvar{db_deletion_protection}) is turned off in its own apply
+    before;
+  \item CloudFront sends every path to the private bucket \code{<name>-paused-<account>} (origin
+    access control) instead of API Gateway: the landing and privacy pages as they were, with the
+    release's \route{/_next/static} files, and \code{paused.html} for every other path, answered
+    as 503. \src{infra/aws/app/hibernate-site.sh} builds the copy from the live site and the
+    release image;
+  \item the database and NAT alarms are removed with their resources, and the services' down
+    alarms with the tasks. The deploy workflow refuses to run while the repository variable
+    \code{HIBERNATED} is \code{true} (\cref{sec:deploy}).
+\end{itemize}
+Everything else stays: network, API Gateway, Cloud Map, SSM parameters, ECR images, SES, Route~53,
+the certificate and the alerts topic. Resuming recreates the instance from the snapshot
+(\tfvar{db_restore_snapshot}) under the same identifier, so its address, and with it
+\code{DATABASE_URL}, is the same as before; while hibernated the parameter points at
+\code{hibernated.invalid}. The services start on the release that ran before.
+
 \section{Email}
 \aws{Amazon SES} sends from \code{no-reply@uniflow.msaeedsaeedi.com} through the worker's existing
 SMTP transport (port 587, STARTTLS). The domain identity has Easy DKIM (three CNAME records), a
