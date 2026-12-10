@@ -166,8 +166,8 @@ runbook is \cref{sec:ops-hibernate}). Hibernated:
     removed;
   \item the RDS instance is deleted, and RDS takes the final snapshot named by
     \tfvar{db_final_snapshot} first. A stopped instance would start again by itself after
-    7 days. Deletion protection (\tfvar{db_deletion_protection}) is turned off in its own apply
-    before;
+    7 days. Deletion protection (\tfvar{db_deletion_protection}) is turned off, and the snapshot
+    named, in an apply before: Terraform deletes with the values in its state;
   \item CloudFront sends every path to the private bucket \code{<name>-paused-<account>} (origin
     access control) instead of API Gateway: the landing and privacy pages as they were, with the
     release's \route{/_next/static} files, and \code{paused.html} for every other path, answered

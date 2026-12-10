@@ -24,3 +24,9 @@ launch = true
 # backups than 7. Revert both after the upgrade.
 nat_instance_type        = "t4g.micro"
 db_backup_retention_days = 1
+
+# Hibernated between semesters (docs ch. 10, ADR-042). Deletion protection is off so the
+# instance can be deleted with its final snapshot; back on at resume.
+db_deletion_protection = false
+hibernate              = true
+db_final_snapshot      = "uniflow-hibernate-20261209"

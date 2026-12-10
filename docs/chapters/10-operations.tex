@@ -243,11 +243,14 @@ infra/aws/app/hibernate-site.sh https://uniflow.msaeedsaeedi.com \
   <ecr repository url>:<commit of the live release> <paused bucket> uniflow
 \end{lstlisting}
   \item \textbf{Block deploys}: set the repository variable \code{HIBERNATED} to \code{true}.
-  \item \textbf{Deletion protection off}: \tfvar{db_deletion_protection = false} in
+  \item \textbf{Deletion protection off, snapshot named}: \tfvar{db_deletion_protection = false}
+    and \tfvar{db_final_snapshot = "uniflow-hibernate-<date>"} in
     \src{deployments/uniflow.tfvars}, then \code{infra/aws/app/tf.sh uniflow plan -out=off.tfplan}
-    (one change, the instance) and apply it.
-  \item \textbf{Hibernate}: \tfvar{hibernate = true} and
-    \tfvar{db_final_snapshot = "uniflow-hibernate-<date>"}, then plan. Expect the instance, NAT
+    (one change, the instance) and apply it. Both must be in the state before the delete:
+    Terraform deletes with the values it stored, so a name set in the same apply as the delete
+    would be ignored.
+  \item \textbf{Hibernate}: \tfvar{hibernate = true}, then plan; check the plan's
+    \code{final\_snapshot\_identifier} is that name. Expect the instance, NAT
     instance, its route and the database and NAT alarms destroyed, the services and autoscaling at
     0, the distribution's origin changed and the two database URLs updated. Apply it: RDS takes
     the snapshot first (about 10 minutes).
