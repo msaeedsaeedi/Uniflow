@@ -1,47 +1,51 @@
 \chapter{Cost model}\label{ch:cost}
-\chapterstatus{complete}{2026-11-16}{AWS Price List API (us-east-1), \src{infra/aws/app/variables.tf}}
+\chapterstatus{complete}{2026-12-15}{AWS Sydney price lists, production settings and issue \#65}
 
-Production runs in the standalone account (ADR-037), whose usage budget is also \$55 a month
-(\src{infra/aws/account}); \code{slotty-prod} was retired on 2026-11-25 and now costs only its
-final snapshot, a few cents. The table below is the us-east-1 estimate the design started from
-(ADR-030). The
-estimate below uses on-demand list prices for us-east-1, checked against the AWS Price List API on
-2026-11-16, and 730 hours a month. Fargate Spot has no list price; its line assumes the usual
-discount of about 70\,\%.
-
-\begin{todo}
-  Production moves to \code{ap-southeast-2} (ADR-037), where list prices are higher. Re-price
-  this table for that region (AWS Price List API) before the cutover (\#135). It is paid from the
-  account's Free Tier credits (\$180 on 2026-11-25) until they run out or the Free plan ends
-  (2027-05-24), whichever comes first. The account must be on the Paid plan by then.
-\end{todo}
+Production runs in the standalone Sydney account (ADR-037) with a \$55 monthly usage
+budget. The deployed settings in \src{infra/aws/app/deployments/uniflow.tfvars} select
+hibernation between semesters. The table models a full \emph{active} month after
+resumption, with 730 hours, one ARM web task, one ARM Spot worker, single-AZ PostgreSQL,
+and the Free plan's \code{t4g.micro} NAT and one-day backup retention. Figures are USD
+before tax and credits. Request volumes and small usage allowances are planning assumptions.
 
 {\tablefont
 \begin{xltabular}{\linewidth}{@{}P{38mm} L r@{}}
   \toprule
-  \thead{Item} & \thead{Basis} & \thead{\$ / month}\\
+  \thead{Item} & \thead{Sydney basis} & \thead{\$ / month}\\
   \midrule
-  \endhead
-  Fargate web, on demand & 0.5 vCPU × \$0.03238 + 1 GB × \$0.00356 per hour (ARM) & 14.42\\
-  Fargate web, Spot & extra tasks only under load (ADR-030); at low traffic none & 0.00\\
-  KMS key & the alerts topic's customer-managed key, \$1 a month plus a few cents of requests & 1.05\\
-  Fargate worker, Spot & 0.25 vCPU, 0.5 GB & 2.30\\
-  Migrate task & about a minute per deploy & 0.05\\
-  RDS \code{db.t4g.micro} & \$0.016 per hour, single AZ & 11.68\\
-  RDS storage & 20 GB gp3 × \$0.115; backups free up to the database size & 2.30\\
-  NAT instance & \code{t4g.nano} \$0.0042/h, 4 GB gp3, one public IPv4 at \$0.005/h & 7.04\\
-  API Gateway & about 1 million requests × \$1 per million & 1.00\\
-  Cloud Map & 3 registered instances × \$0.10, about 1 million lookups × \$1 per million & 1.30\\
-  Route 53 & two hosted zones (public, and Cloud Map's private zone) and queries & 1.10\\
-  CloudFront & inside the always-free allowance (1 TB, 10 million requests) & 0.00\\
-  CloudWatch & inside the free allowance (5 GB of logs, 10 alarms) & 0.30\\
-  ECR & about 450 MB × 20 images kept × \$0.10 per GB & 0.90\\
-  SES & about 5,000 emails & 0.50\\
-  Everything else & SSM, ACM, budgets, anomaly detection, CloudTrail (first trail), S3 state & 0.20\\
+  Fargate web, on demand & Hourly: 0.5 vCPU at \$0.03885 and 1 GB at \$0.00426 & 17.29\\
+  Fargate web, Spot & Additional tasks only under load; zero in this scenario & 0.00\\
+  KMS & One customer-managed key and an allowance for requests & 1.05\\
+  Fargate worker, Spot & Hourly: 0.25 vCPU at \$0.01215224 and 0.5 GB at \$0.00133252; Spot prices vary & 2.70\\
+  Migrate task & Allowance at about one minute per deploy & 0.05\\
+  RDS \code{db.t4g.micro} & Single-AZ PostgreSQL at \$0.025/hour & 18.25\\
+  RDS storage & 20 GB gp3 at \$0.138/GB-month; excludes excess backups & 2.76\\
+  NAT instance & Linux \code{t4g.micro} at \$0.0106/hour, one public IPv4 at \$0.005/hour, 4 GB gp3 at \$0.096/GB-month & 11.77\\
+  API Gateway & 1 million HTTP API requests & 1.29\\
+  Cloud Map & 3 registered instances; 1 million discovery calls & 1.30\\
+  Route 53 & Two hosted zones and an allowance for queries & 1.10\\
+  CloudFront & Assume traffic stays within the account's allowance & 0.00\\
+  CloudWatch & Allowance for logs, alarms and requests & 0.30\\
+  ECR & Approx. 9 GB of private images at \$0.10/GB-month & 0.90\\
+  SES & 5,000 outbound recipients at \$0.0001 each & 0.50\\
+  Other services & Allowance for state storage and minor requests & 0.20\\
   \midrule
-  \textbf{Total} & & \textbf{44.14}\\
+  \textbf{Active total} & One full month at the assumed usage & \textbf{59.46}\\
   \bottomrule
 \end{xltabular}}
+
+The active estimate exceeds the usage budget by \$4.46. If the Paid plan permits switching
+just the NAT to \code{t4g.nano} at \$0.0053/hour, the saving is \$3.87/month. That scenario
+is still about \$55.59/month before any extra backup or traffic charges. Confirm the smaller
+instance can handle peak traffic before downsizing. The initial estimate in issue \#65 carried forward
+the old worker and HTTP API rows; the Sydney rates above add \$0.69/month.
+
+\paragraph{Price sources.} The \href{https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api-fetching-price-list-files-manually.html}{AWS regional price lists}
+for \code{ap-southeast-2} supply the on-demand rates. The main rows use AmazonECS
+(20261210175500), AmazonEC2 (20261211174825) and AmazonRDS (20261211215908).
+Worker rates come from the ARM entries in the
+\href{https://dftu77xade0tc.cloudfront.net/fargate-spot-prices.json}{Fargate Spot price feed}
+checked on 2026-12-15; the IPv4 charge follows \href{https://aws.amazon.com/vpc/pricing/}{VPC pricing}.
 
 \begin{note}
   Usage analytics adds no AWS service (ADR-015). About 300 users send roughly 50\,000 events a
@@ -52,9 +56,9 @@ discount of about 70\,\%.
 
 \begin{note}
   The live notification bell (issue \#9) checks \route{/api/notifications/unread} every 30
-  seconds while a tab is visible. At 300 students with about an hour a day in the app that is
-  roughly 540\,000 requests a month, about \$0.55 on API Gateway, plus one indexed count query
-  each on RDS. It stays inside the lines above.
+  seconds while a tab is visible. At 300 students with one visible hour each on 15 days
+  a month, that is 540\,000 requests, about \$0.70 on API Gateway, plus one indexed count
+  query each on RDS. At 30 days the bell alone would exceed the million requests budgeted.
 \end{note}
 
 \begin{note}
@@ -62,8 +66,9 @@ discount of about 70\,\%.
   back to the screen, at most every 5 minutes, and downloads only pages whose version changed;
   every saved page changes version once a day (its date). At 300 users, about 4 syncs a day and
   10 pages each (TAs around 40) that is roughly 36\,000 list requests and 90\,000--120\,000 page
-  loads a month: about \$0.15 on API Gateway, a few minutes of web CPU, and a fixed 14 grouped
-  queries per list on RDS. Pages are 6--10\,KB compressed, so under 1.5\,GB a month through
+  loads a month. That costs up to about \$0.20 on API Gateway at the modeled volume, a few
+  minutes of web CPU, and a fixed 14 grouped queries per list on RDS. Pages are
+  6--10\,KB compressed, so under 1.5\,GB a month through
   CloudFront's free allowance. It stays inside the lines above.
 \end{note}
 
@@ -75,7 +80,37 @@ discount of about 70\,\%.
   public IPv4 stop; CloudFront, API Gateway and Cloud Map have no traffic to charge for.
 \end{note}
 
+\section{Credit runway}
+On 2026-12-14 the owner \href{https://github.com/msaeedsaeedi/Uniflow/issues/65\#issuecomment-7695863761}{reported}
+\$188.37 remaining of \$200, with \$11.63 used and billing still settling.
+Using that balance once, allow \$3 per paused month up to the restart date and
+\$59.46 per active month thereafter. Both daily rates use $730/24$ days per month.
+
+\begin{xltabular}{\linewidth}{@{}l r r r L@{}}
+  \toprule
+  \thead{Restart (2027)} & \thead{Paused days} & \thead{Paused cost} & \thead{Credit at restart} & \thead{Credit runs out}\\
+  \midrule
+  Jan 18 & 35 & \$3.45 & \$184.92 & around Apr 22\\
+  Jan 25 & 42 & \$4.14 & \$184.23 & around Apr 29\\
+  \bottomrule
+\end{xltabular}
+
+For example, \$184.92 at \$59.46 per 730 hours covers about 94.6 active days.
+The dates assume continuous operation after restart, eligible charges and no further
+credits. Both precede the Free plan's 2027-05-24 end date in issue \#146. A longer
+pause could make the plan end first. Plan the upgrade before the earlier of credit
+exhaustion and the plan deadline.
+
+\begin{auditnote}
+  Before resuming, update the balance using \cref{sec:ops-standalone}. In the standalone
+  billing account, compare settled pre-credit charges per service for paused and active days
+  separately, then rerun the forecast. The monthly budget, preliminary balance, and modeled
+  daily rates alone cannot establish measured daily spend.
+\end{auditnote}
+
 \section{Growth}
+The following design scenarios retain the original us-east-1 estimates (ADR-030).
+Re-price the larger configurations for Sydney before making a commitment.
 Each step is a variable change in \src{infra/aws/app/variables.tf} (some also need an SCP
 change in \src{infra/aws/org/scp.tf}):
 
@@ -83,16 +118,10 @@ change in \src{infra/aws/org/scp.tf}):
   \toprule
   \thead{Change} & \thead{About \$ / month}\\
   \midrule
-  Bootstrap (above) & 44\\
+  Original us-east-1 bootstrap & 44\\
   \tfvar{web_max = 6}, \tfvar{db_instance_class = "db.t4g.small"} & 60\\
   \quad + \tfvar{db_multi_az = true} and an Application Load Balancer & 90\\
   \quad + \tfvar{nat_mode = "gateway"} and AWS WAF & 135\\
   Steady state: one-year Compute Savings Plan and an RDS reservation & $-$25 to $-$35\,\%\\
   \bottomrule
 \end{xltabular}
-
-\begin{auditnote}
-  Actual spend: Cost Explorer filtered to the linked account (from the management account).
-  Activate the \code{Project} and \code{Env} cost-allocation tags in the management account's
-  billing console to break it down by tag.
-\end{auditnote}
